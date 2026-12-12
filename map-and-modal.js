@@ -170,7 +170,7 @@
           </label>
           <p class="map-legend-note">
             <span class="map-key map-key-cluster" aria-hidden="true">12</span>
-            <span>Mai multe partizi apropiate. Atinge cercul ca să mărești.</span>
+            <span>Cercurile cu număr de pe hartă adună partizile apropiate. Apasă pe unul ca să mărești zona.</span>
           </p>
           <label class="map-legend-switch">
             <input type="checkbox" data-act="heat">
@@ -617,8 +617,8 @@
         const missing = typeof total === 'number' ? total - shownCount : 0;
         els.missing.hidden = missing <= 0;
         els.missing.textContent = missing === 1
-          ? '1 partidă fără coordonate e doar în listă'
-          : `${fmt(missing)} partizi fără coordonate sunt doar în listă`;
+          ? '1 partidă nu are locație pe hartă. Vezi în listă'
+          : `${fmt(missing)} partizi nu au locație pe hartă. Vezi în listă`;
       } catch { els.missing.hidden = true; }
     }, 300);
   }
