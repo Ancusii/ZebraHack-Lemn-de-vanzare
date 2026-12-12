@@ -686,7 +686,7 @@
   }
 
   /* ---------- 8. PAGINA „STATISTICI” ---------- */
-  const ov = { open: new Set(), raw: null, root: null, loading: false, loaded: false, rows: [], warnings: [], showAll: false, sort: { key: 'disponibil', dir: -1 }, query: '', chart: null };
+  const ov = { raw: null, root: null, loading: false, loaded: false, rows: [], warnings: [], showAll: false, sort: { key: 'disponibil', dir: -1 }, query: '', chart: null };
 
   const dirKey = (name) =>
     String(name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -962,7 +962,6 @@
     ov.split = st.status === 'fulfilled' && st.value.split;
     ov.fara = st.status === 'fulfilled' ? st.value.fara : null;
     ov.dupRemoved = st.status === 'fulfilled' ? st.value.dupRemoved || 0 : 0;
-    ov.open = new Set();
     if (st.status === 'fulfilled' && !st.value.split && stats.length) {
       warnings.push({ text: 'Volumul din catalog include și partizile ASFOR (nu doar Romsilva), așa că în unele direcții poate depăși disponibilul.' });
     }
@@ -1039,7 +1038,7 @@
     ['disponibil', 'Disponibil', (r) => fmtM3(r.disponibil)],
     ['vanzare', 'În catalog', (r) => (r.faraPartizi ? '<span class="muted">nicio partidă</span>' : fmtM3(r.vanzare))],
     ['procent', '% ajuns în catalog', (r) => r.procent == null ? '—'
-      : `<span class="ov-meter ${r.procent > 100 ? 'is-over' : ''}" aria-hidden="true"><span style="width:${Math.min(100, r.procent).toFixed(1)}%"></span></span>${fmtPct(r.procent)}${r.procent > 100 ? ` <button type="button" class="badge badge-alerta ov-over" data-why="${esc(dirKey(r.directie))}" aria-expanded="${ov.open && ov.open.has(dirKey(r.directie))}">peste · de ce?</button>` : ''}`],
+      : `<span class="ov-meter" aria-hidden="true"><span style="width:${Math.min(100, r.procent).toFixed(1)}%"></span></span>${fmtPct(r.procent)}`],
     ['altVol', 'Alte surse (ASFOR)', (r) => (r.altVol ? `${fmtM3(r.altVol)} <span class="muted">· ${fmtNr(r.nrAlt)}</span>` : '—'), 'split'],
     ['nrPartizi', 'Partizi', (r) => fmtNr(r.nrPartizi)],
     ['pretM3', 'Preț mediu', (r) => fmtLeiM3(r.pretM3)],
@@ -1065,49 +1064,8 @@
           <button type="button" data-sort="${k}">${label}<span class="ov-sort" aria-hidden="true">${active ? (dir === 1 ? '▲' : '▼') : '↕'}</span></button></th>`;
       }).join('')}</tr></thead>
       <tbody>${rows.length
-        ? rows.map((r) => `<tr>${COLS.map(([k, , fn]) => k === 'directie' ? `<th scope="row">${fn(r)}</th>` : `<td class="is-num">${fn(r)}</td>`).join('')}</tr>` +
-            (ov.open && ov.open.has(dirKey(r.directie)) ? `<tr class="ov-why"><td colspan="${COLS.length}">${whyHTML(r)}</td></tr>` : '')).join('')
+        ? rows.map((r) => `<tr>${COLS.map(([k, , fn]) => k === 'directie' ? `<th scope="row">${fn(r)}</th>` : `<td class="is-num">${fn(r)}</td>`).join('')}</tr>`).join('')
         : `<tr><td colspan="${COLS.length}" class="ov-empty">Nicio direcție nu se potrivește cu „${esc(ov.query)}”.</td></tr>`}</tbody>`;
-  }
-
-  // De ce depășește o direcție disponibilul? Răspunsul îl calculăm din partizile ei.
-  function whyHTML(r) {
-    const lots = (r.lots || []).slice().sort((a, b) => b.vol - a.vol);
-    if (!lots.length) {
-      return `<p>Detaliile pe partizi sunt disponibile doar când se încarcă lista completă (/partizi/geo). Încearcă „Reîncarcă”.</p>`;
-    }
-    const out = [];
-    const pct = (a, b) => (a != null && b ? fmtPct((a / b) * 100) : '—');
-
-    // 1. pe picior / fasonat față de disponibilul pe tipuri
-    if (r.pePicior != null || r.fasonat != null) {
-      const over = (c, d) => d != null && c > d;
-      out.push(`<li><strong>Pe tipuri:</strong> pe picior ${fmtM3(r.cPicior)} din ${fmtM3(r.pePicior)} disponibil (${pct(r.cPicior, r.pePicior)})${over(r.cPicior, r.pePicior) ? ' ⚠' : ''}
-        · fasonat ${fmtM3(r.cFas)} din ${fmtM3(r.fasonat)} (${pct(r.cFas, r.fasonat)})${over(r.cFas, r.fasonat) ? ' ⚠' : ''}.</li>`);
-    }
-    // 2. partizi cu volum neobișnuit de mare (posibile greșeli în sursă)
-    const sorted = lots.map((l) => l.vol).sort((a, b) => a - b);
-    const median = sorted[Math.floor(sorted.length / 2)] || 0;
-    const outliers = lots.filter((l) => median > 0 && l.vol > 10 * median);
-    if (outliers.length) {
-      const ov2 = outliers.reduce((a, l) => a + l.vol, 0);
-      out.push(`<li><strong>${outliers.length} ${outliers.length === 1 ? 'partidă are' : 'partizi au'} un volum neobișnuit de mare</strong>
-        (peste 10× mediana direcției, de ${fmtM3(median)}), în total ${fmtM3(ov2)}. Fără ele, catalogul ar fi
-        <strong>${pct(r.vanzare - ov2, r.disponibil)}</strong> din disponibil. Verifică-le în fișă: pot fi greșeli de introducere în sursă.</li>`);
-    }
-    // 3. duplicate scoase deja
-    if (r.dupNr) out.push(`<li>${fmtNr(r.dupNr)} partizi repetate (${fmtM3(r.dupVol)}) au fost deja numărate o singură dată.</li>`);
-    // 4. cele mai mari partizi
-    const top = lots.slice(0, 5);
-    const topVol = top.reduce((a, l) => a + l.vol, 0);
-    out.push(`<li><strong>Cele mai mari ${top.length} partizi</strong> au împreună ${fmtM3(topVol)} (${pct(topVol, r.vanzare)} din volumul direcției):
-      <ul class="ov-why-lots">${top.map((l) => `<li>${esc(l.ocol || '—')} · cod ${esc(l.cod || l.id)} · <strong>${fmtM3(l.vol)}</strong>${l.tip ? ` · ${esc(l.tip)}` : ''}
-        ${teamFn('openLot') ? ` <button type="button" class="sv-link" data-lot="${esc(l.id)}">fișa</button>` : ''}</li>`).join('')}</ul></li>`);
-    if (!outliers.length) {
-      out.push(`<li>Nu se văd greșeli evidente în partizi. Diferența vine cel mai probabil din metodologie: volum brut vs. net,
-        sau partizi din anii trecuți scoase din nou la vânzare, care nu intră în disponibilul pe 2026.</li>`);
-    }
-    return `<div class="ov-why-box"><p class="ov-why-title">De ce ${esc(r.directie)} are ${fmtPct(r.procent)} din disponibil?</p><ul>${out.join('')}</ul></div>`;
   }
 
   let chartJsPromise = null;
@@ -1183,7 +1141,7 @@
                 const out = [];
                 if (r.pePicior != null || r.fasonat != null) out.push(`Disponibil: ${fmtM3(r.pePicior)} pe picior · ${fmtM3(r.fasonat)} fasonat`);
                 if (r.faraPartizi) out.push('Nicio partidă în catalog');
-                if (r.procent != null) out.push(`Ajuns în catalog: ${fmtPct(r.procent)} din disponibil${r.procent > 100 ? ' (peste disponibil!)' : ''}`);
+                if (r.procent != null) out.push(`Ajuns în catalog: ${fmtPct(r.procent)} din disponibil`);
                 if (r.altVol) out.push(`Plus ASFOR: ${fmtM3(r.altVol)} în ${fmtNr(r.nrAlt)} partizi`);
                 if (r.nrPartizi != null) out.push(`Partizi: ${fmtNr(r.nrPartizi)}`);
                 if (r.pretM3 != null) out.push(`Preț mediu: ${fmtLeiM3(r.pretM3)}`);
@@ -1211,15 +1169,6 @@
       if (again) again.focus();
       return;
     }
-    const why = e.target.closest('[data-why]');
-    if (why) {
-      const k = why.dataset.why;
-      if (ov.open.has(k)) ov.open.delete(k); else ov.open.add(k);
-      renderOvTable();
-      return;
-    }
-    const lotBtn = e.target.closest('[data-lot]');
-    if (lotBtn) { const f = teamFn('openLot'); if (f) f(lotBtn.dataset.lot); return; }
     const btn = e.target.closest('[data-ov]');
     if (!btn) return;
     if (btn.dataset.ov === 'reload') loadOverview(true);
