@@ -1010,7 +1010,7 @@
       const pct = d.zone_protejate?.procent;
       const reguli = d.restrictii?.reguli || [];
       const glossary = document.getElementById('dictionar-zona-protejata')
-        ? '<a href="#dictionar-zona-protejata" data-sheet="close">Ce înseamnă?</a>' : '';
+        ? '<a href="#dictionar-zona-protejata" data-sheet="lexicon">Ce înseamnă?</a>' : '';
       zoneHTML = `
         <div class="sheet-alert" role="note">
           <p class="sheet-alert-title">Atinge o zonă protejată${pct != null ? ` (${fmt(pct, 0)}% din suprafață)` : ''}</p>
@@ -1082,6 +1082,13 @@
     if (!t) return;
     const act = t.dataset.sheet;
     if (act === 'close') return closeLot();
+    if (act === 'lexicon') {
+      e.preventDefault();
+      closeLot();
+      const openTerm = teamFn('openLexiconTerm');
+      if (openTerm) setTimeout(() => openTerm('Zonă protejată'), 0);
+      return;
+    }
     if (act === 'retry') return openLot(lot.id);
     if (act === 'compare') {
       const inCompare = state.compareIds.includes(lot.id);
