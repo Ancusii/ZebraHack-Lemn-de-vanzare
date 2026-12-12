@@ -1086,7 +1086,14 @@
       e.preventDefault();
       closeLot();
       const openTerm = teamFn('openLexiconTerm');
-      if (openTerm) setTimeout(() => openTerm('Zonă protejată'), 0);
+      setTimeout(() => {
+        if (openTerm) openTerm('Zonă protejată');
+        else if (teamFn('switchView')) teamFn('switchView')('view-intro');
+        setTimeout(() => {
+          const glossary = document.getElementById('dictionar-zona-protejata');
+          if (glossary) glossary.scrollIntoView({ block: 'start' });
+        }, 50);
+      }, 0);
       return;
     }
     if (act === 'retry') return openLot(lot.id);
