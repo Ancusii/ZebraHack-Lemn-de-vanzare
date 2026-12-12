@@ -1,27 +1,16 @@
-/* =========================================================
-   MODAL.CSS — Harta partizilor și fișa partidei (Omul 3)
-   Folosește variabilele din style.css. Culorile hărții de
-   fundal sunt definite mai jos, ca variabile, și citite din JS.
-   ========================================================= */
-
 .map-root {
-  /* Tonuri pentru harta de fundal (derivate din paleta „Pădure și cupru”) */
   --map-land:        var(--bg);
   --map-forest:      color-mix(in oklch, var(--c-picior) 26%, var(--bg));
   --map-water:       color-mix(in oklch, oklch(72% 0.05 215) 45%, var(--bg));
   --map-road:        var(--surface);
   --map-road-casing: color-mix(in srgb, var(--text) 14%, var(--bg));
   --map-built:       color-mix(in srgb, var(--text) 5%, var(--bg));
-  --map-label:       var(--muted);
+  --map-label:       color-mix(in srgb, var(--primary) 75%, var(--text));
   --map-heat-low:    oklch(88% 0.14 95);
   --map-shadow:      rgb(16 12 13 / 0.35);
-
-  /* Overlay-urile stau la --map-gap de margine; raza hărții e aleasă
-     ca să aibă același centru de curbură cu ele (regula colțurilor). */
   --map-gap:    var(--space-3);
   --map-radius: calc(var(--radius) + var(--map-gap));
-  --map-compare-bar-h: 0px; /* Omul 4 îl poate seta când apare bara „Compară” */
-
+  --map-compare-bar-h: 0px;
   position: relative;
   height: max(420px, calc(100dvh - var(--tabbar-h) - env(safe-area-inset-bottom) - 2 * var(--space-5) - 56px));
   margin-inline: calc(-1 * var(--space-4));
@@ -41,7 +30,6 @@
 
 .map-canvas { position: absolute; inset: 0; }
 
-/* ---------- Butoane plutitoare ---------- */
 .map-btn {
   display: inline-flex;
   align-items: center;
@@ -80,7 +68,6 @@
   gap: var(--space-2);
 }
 
-/* ---------- Legendă și filtre ---------- */
 .map-legend {
   position: absolute;
   top: var(--map-gap);
@@ -101,7 +88,6 @@
 }
 .map-legend[data-open="true"] .map-legend-body { display: grid; gap: var(--space-1); }
 
-/* Pe telefon legenda deschisă ocupă lățimea hărții, sub butoanele din dreapta. */
 @media (max-width: 767px) {
   .map-legend { right: var(--map-gap); width: auto; pointer-events: none; }
   .map-legend > * { pointer-events: auto; }
@@ -200,7 +186,6 @@
 }
 .map-legend-hint { margin: 0; padding-inline: var(--space-2); color: var(--muted); font-size: 0.8125rem; }
 
-/* ---------- Cardul mic ---------- */
 .map-card {
   position: absolute;
   left: var(--map-gap);
@@ -246,7 +231,6 @@
 .map-card-actions { display: flex; gap: var(--space-2); }
 .map-card-actions .btn { flex: 1; }
 
-/* ---------- Mesaje ---------- */
 .map-toast {
   position: absolute;
   top: calc(var(--map-gap) + 52px);
@@ -286,7 +270,6 @@
 .map-overlay-text { margin: 0; font-weight: 600; }
 .map-overlay-btn { margin-top: var(--space-3); width: 100%; }
 
-/* ---------- Markere: tu și atelierul ---------- */
 .map-user-dot {
   width: 18px; height: 18px; border-radius: 50%;
   background: var(--primary);
@@ -305,7 +288,6 @@
   fill: none; stroke: var(--on-primary); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
 
-/* Controalele MapLibre în paleta noastră */
 .map-root .maplibregl-ctrl-group {
   border-radius: var(--radius);
   background: var(--surface);
@@ -314,12 +296,9 @@
 .map-root .maplibregl-ctrl-group button { width: 44px; height: 44px; }
 .map-root .maplibregl-ctrl-bottom-right { margin-bottom: var(--map-compare-bar-h); }
 @media (max-width: 767px) {
-  /* pe telefon zoom-ul se face cu degetele; butoanele ar ocupa loc lângă card */
-  .map-root .maplibregl-ctrl-group { display: none; }
+    .map-root .maplibregl-ctrl-group { display: none; }
 }
 
-/* Pe telefon, cât e deschis cardul mic, se strânge legenda (nu încap amândouă).
-   Pe calculator cardul stă în dreapta, lângă legendă. */
 @media (max-width: 767px) {
   .map-root:has(.map-card:not([hidden])) .map-legend-body { display: none; }
 }
@@ -327,10 +306,6 @@
   .map-card { left: auto; right: calc(var(--map-gap) + 56px); width: 400px; }
 }
 
-/* =========================================================
-   FIȘA PARTIDEI (#lot-sheet)
-   Bottom sheet pe telefon, fereastră pe mijloc pe calculator.
-   ========================================================= */
 .sheet-root {
   --sheet-radius: 20px;
   --sheet-pad: var(--space-5);
@@ -471,3 +446,51 @@ html.sheet-open { overflow: hidden; }
 }
 .sheet-skeleton i.tall { height: 56px; }
 @keyframes sheet-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+.map-menu {
+  --menu-pad: var(--space-2);
+  width: min(280px, calc(100vw - 2 * var(--map-gap) - 2 * var(--space-4)));
+  display: grid;
+  gap: 2px;
+  padding: var(--menu-pad);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.map-menu button {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: max(calc(var(--radius) - 1px - var(--menu-pad)), calc(var(--radius) / 2));
+  background: none;
+  color: var(--text);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.map-menu button:hover { background: rgb(0 0 0 / 0.05); }
+.map-menu .map-menu-danger { color: var(--c-alerta); }
+.map-menu-text { margin: var(--space-1) var(--space-3) var(--space-2); font-size: 0.875rem; color: var(--muted); }
+
+.map-banner {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--map-gap) + var(--map-compare-bar-h));
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: max-content;
+  max-width: calc(100% - 2 * var(--map-gap));
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  background: var(--primary);
+  color: var(--on-primary);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  font-weight: 600;
+}
+.map-banner .btn { background: var(--surface); color: var(--text); border-color: transparent; }
+.map-root.is-placing .map-legend,
+.map-root.is-placing .map-card { display: none; }
