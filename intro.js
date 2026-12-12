@@ -110,7 +110,7 @@ const LEXICON_TERMS = [
     tag: "Pătrat arămiu pe hartă",
     tagClass: "fasonat",
     desc: "Lemnul este deja doborât, curățat de crengi, sortat pe dimensiuni și adus la drum auto, pregătit direct pentru încărcare și transport.",
-    img: "https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?auto=format&fit=crop&w=1000&q=80"
+    img: "https://images.unsplash.com/photo-1513836279014-a89f7a76ae86?auto=format&fit=crop&w=1000&q=80"
   },
   {
     name: "Direcție și Ocol Silvic",
@@ -141,6 +141,11 @@ const LEXICON_TERMS = [
     img: "https://images.unsplash.com/photo-1501854140801-50d01698950b?auto=format&fit=crop&w=1000&q=80"
   }
 ];
+
+LEXICON_TERMS.forEach(t => {
+  const pre = new Image();
+  pre.src = t.img;
+});
 
 (function initLexicon() {
   const listEl = document.getElementById('lexicon-list');
