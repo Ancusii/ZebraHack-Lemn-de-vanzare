@@ -1,7 +1,9 @@
 import { RomsilvaAPI } from './api-search.js';
-import { renderCatalog, extractPagination, extractNextCursor } from './catalog-list.js';
+import { renderCatalog, extractPartizi, extractPagination, extractNextCursor } from './catalog-list.js';
 
 const PAGE_SIZE = 12;
+const EXPORT_PAGE_SIZE = 1000;
+const EXPORT_LABEL = 'Descarcă rezultatele (CSV)';
 const FIELDS = ['judet', 'directie', 'specie', 'tip_vanzare', 'volum_min', 'volum_max', 'pret_min', 'pret_max', 'sort'];
 
 const filtersRoot = document.getElementById('filters-container');
@@ -12,6 +14,8 @@ let page = 1;
 let cursors = new Map([[1, null]]);
 let lastPagination = { hasNext: false, hasPrevious: false };
 let requestSeq = 0;
+let lastTotal;
+let exporting = false;
 const numberFormat = new Intl.NumberFormat('ro-RO');
 
 function buildFilters() {
@@ -97,6 +101,7 @@ function buildList() {
     <div class="results-header">
       <h2 id="results-heading">Partizi</h2>
       <p id="results-count" class="muted" aria-live="polite"></p>
+      <button class="btn btn-secondary results-export" id="export-csv" type="button" disabled>${EXPORT_LABEL}</button>
     </div>
     <p id="list-status" class="list-status" role="status" hidden></p>
     <div id="catalog-list" class="catalog-list"></div>
@@ -111,6 +116,7 @@ function buildList() {
     page = Math.max(1, page - 1);
     loadPage();
   });
+  listRoot.querySelector('#export-csv').addEventListener('click', exportResults);
   listRoot.querySelector('#next-page').addEventListener('click', () => {
     if (!lastPagination.hasNext) return;
     page += 1;
@@ -170,6 +176,8 @@ async function loadPage() {
     lastPagination = extractPagination(response, page, PAGE_SIZE, count);
     lastPagination.hasPrevious = page > 1;
     const total = lastPagination.total;
+    lastTotal = total ?? count;
+    if (!exporting) listRoot.querySelector('#export-csv').disabled = lastTotal === 0;
     listRoot.querySelector('#results-count').textContent = total === undefined
       ? `${numberFormat.format(count)} rezultate`
       : `${numberFormat.format(total)} partizi găsite`;
@@ -181,7 +189,117 @@ async function loadPage() {
   } catch (error) {
     if (seq !== requestSeq) return;
     list.replaceChildren();
+    lastTotal = 0;
+    if (!exporting) listRoot.querySelector('#export-csv').disabled = true;
     setStatus(error instanceof Error ? error.message : 'Nu am putut încărca lista.', true);
+  }
+}
+
+function csvCell(value) {
+  if (value === undefined || value === null) return '';
+  let text;
+  if (typeof value === 'object' && 'textCode' in value) {
+    text = `="${value.textCode}"`;
+  } else if (typeof value === 'number') {
+    text = String(Math.round(value * 1e6) / 1e6).replace('.', ',');
+  } else {
+    text = String(value);
+    if (/^[=+\-@]/.test(text)) text = `'${text}`;
+  }
+  return /[";\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function labelOf(value) {
+  if (value && typeof value === 'object') return value.eticheta ?? value.cod ?? '';
+  return value ?? '';
+}
+
+function protectedZones(zones) {
+  const layers = Array.isArray(zones?.straturi) ? zones.straturi : [];
+  if (!layers.length) return 'Nu';
+  const names = layers.map(layer => (String(layer).toLowerCase() === 'natura2000' ? 'Natura 2000' : String(layer)));
+  return `Da (${names.join(', ')})`;
+}
+
+const CSV_COLUMNS = [
+  ['Cod partidă', p => ({ textCode: String(p.cod ?? p.id ?? '') })],
+  ['Direcție silvică', p => p.directie],
+  ['Ocol silvic', p => p.ocol],
+  ['Județ', p => p.judet],
+  ['Mod vânzare', p => labelOf(p.tip_vanzare)],
+  ['Specie principală', p => p.specie_principala || 'Specie necunoscută'],
+  ['Zonă protejată', p => protectedZones(p.zone_protejate)],
+  ['Necesită servitute', p => (p.necesita_servitute == null ? '' : p.necesita_servitute ? 'Da' : 'Nu')],
+  ['Volum (m3)', p => p.volum_mc],
+  ['Preț pornire (lei/m3)', p => p.pret_lei_mc],
+  ['Total la pornire (lei)', p => (p.volum_mc != null && p.pret_lei_mc != null ? Math.round(p.volum_mc * p.pret_lei_mc * 100) / 100 : undefined)],
+  ['Latitudine', p => (Array.isArray(p.punct) ? p.punct[1] : undefined)],
+  ['Longitudine', p => (Array.isArray(p.punct) ? p.punct[0] : undefined)],
+  ['Sursa datelor', p => labelOf(p.sursa)]
+];
+
+function downloadCsv(rows, name) {
+  const lines = [CSV_COLUMNS.map(([title]) => csvCell(title)).join(';')];
+  rows.forEach(row => lines.push(CSV_COLUMNS.map(([, read]) => csvCell(read(row))).join(';')));
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${name}-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function exportResults() {
+  if (exporting) return;
+  exporting = true;
+  const button = listRoot.querySelector('#export-csv');
+  const filters = { ...current };
+  const rows = [];
+  const seen = new Set();
+  button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
+  try {
+    let cursor = null;
+    let total;
+    do {
+      button.textContent = total
+        ? `Se pregătesc ${numberFormat.format(rows.length)} din ${numberFormat.format(total)}…`
+        : 'Se pregătește fișierul…';
+      const params = { ...filters, limita: String(EXPORT_PAGE_SIZE) };
+      if (cursor) params.cursor = cursor;
+      const response = await RomsilvaAPI.getPartizi(params);
+      const batch = extractPartizi(response);
+      total = extractPagination(response, 1, EXPORT_PAGE_SIZE, batch.length).total ?? total;
+      batch.forEach(item => {
+        const key = item.id ?? item.cod;
+        if (key != null && seen.has(key)) return;
+        if (key != null) seen.add(key);
+        rows.push(item);
+      });
+      const next = extractNextCursor(response);
+      cursor = batch.length && next !== cursor ? next : null;
+    } while (cursor);
+
+    if (!rows.length) {
+      setStatus('Nu sunt partizi de descărcat pentru filtrele alese.');
+      return;
+    }
+    downloadCsv(rows, Object.keys(filters).some(key => key !== 'sort') ? 'partizi-cautare' : 'partizi-toate');
+    setStatus(`Am descărcat ${numberFormat.format(rows.length)} partizi în format CSV.`);
+    setTimeout(() => {
+      const status = listRoot.querySelector('#list-status');
+      if (status.dataset.state !== 'error' && status.textContent.startsWith('Am descărcat')) setStatus('');
+    }, 4500);
+  } catch (error) {
+    setStatus(`Nu am putut pregăti fișierul CSV. ${error instanceof Error ? error.message : ''}`.trim(), true);
+  } finally {
+    exporting = false;
+    button.textContent = EXPORT_LABEL;
+    button.removeAttribute('aria-busy');
+    button.disabled = lastTotal === 0;
   }
 }
 

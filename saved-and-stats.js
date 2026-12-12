@@ -662,6 +662,7 @@
       if (v == null) return '';
       let s;
       if (typeof v === 'number') s = String(Math.round(v * 100) / 100).replace('.', ',');
+      else if (typeof v === 'object') s = '="' + v.textCode + '"';
       else {
         s = String(v);
         if (/^[=+\-@]/.test(s)) s = "'" + s; // fără formule injectate în Excel
@@ -670,7 +671,7 @@
     };
     const lines = [cols.map((c) => cell(c[0])).join(';')];
     for (const p of list) {
-      const row = { ...p, cod: p.cod || p.id, specieCsv: p.specie || 'Specie necunoscută' };
+      const row = { ...p, cod: { textCode: p.cod || p.id }, specieCsv: p.specie || 'Specie necunoscută' };
       lines.push(cols.map((c) => cell(row[c[1]])).join(';'));
     }
     const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });

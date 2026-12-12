@@ -1,0 +1,145 @@
+
+:root {
+  --font: "Source Sans 3", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-titlu: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-cod: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --cupru-inchis: #8a5232;               /* text cupru lizibil pe bej (AA) */
+  --verde-crem: oklch(88% 0.03 150);      /* text secundar pe verde */
+  --radius: 4px;                          /* colțuri de hârtie, nu de aplicație */
+  --radius-in: 2px;
+  --shadow: 0 1px 0 rgb(16 12 13 / 0.10);
+  --chip-bg: oklch(88% 0.035 60);
+  --chart-disponibil: #2d6a4f;
+  --chart-vanzare: #a8603a;
+}
+
+h1, h2, h3, .serif { font-family: var(--font-titlu); font-weight: 700; letter-spacing: 0.005em; }
+h1 { line-height: 1; }
+/* clasele care cereau înainte fontul Fraunces */
+.serif, .hero-title, .stat-num, .story-heading, .map-callout-title, .lexicon-title, .lex-item-name,
+.lex-visual-title, .sv h2, .ov h2, .ov-kpi-value { font-family: var(--font-titlu); font-weight: 700; font-variation-settings: normal; }
+.price, .stat-num, .sheet-big, .ov-kpi-value { font-family: var(--font-titlu); font-variant-numeric: tabular-nums; }
+
+.tabbar { border-top: 3px double var(--accent); }
+.tabbar button { font-family: var(--font-titlu); font-weight: 600; font-size: 0.875rem; letter-spacing: 0.03em; color: var(--verde-crem); }
+.tabbar button svg { stroke-width: 1.75; }
+@media (min-width: 768px) {
+  .tabbar { border-top: 0; border-bottom: 3px double var(--accent); }
+  .tabbar button { font-size: 1.0625rem; }
+}
+.btn { border-radius: var(--radius-in); font-family: var(--font-titlu); font-size: 1.0625rem; letter-spacing: 0.02em; }
+.btn-secondary { border: 1.5px solid var(--text); }
+.card { border-color: rgb(16 12 13 / 0.35); box-shadow: none; }
+.chip { border-radius: var(--radius-in); font-family: var(--font-titlu); font-size: 0.9375rem; }
+.badge { border-radius: var(--radius-in); font-family: var(--font-titlu); font-size: 0.875rem; letter-spacing: 0.02em; }
+/* simbolurile de pe hartă: pătrat = fasonat (stivă), triunghi = pe picior (copac) */
+.badge-fasonat::before { border-radius: 0; outline: 1px solid var(--primary); }
+.badge-picior::before { border-radius: 0; width: 10px; height: 9px; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+/* text lizibil pe etichete (contrast AA pe fundal deschis) */
+.badge-fasonat { color: color-mix(in oklch, var(--c-fasonat) 40%, black); }
+.badge-picior  { color: color-mix(in oklch, var(--c-picior) 38%, black); }
+.badge-alerta  { color: color-mix(in oklch, var(--c-alerta) 70%, black); }
+#global-status { border-radius: var(--radius-in); font-family: var(--font-titlu); font-size: 1.0625rem; }
+
+.hero-forest { border-bottom: 3px double var(--accent); }
+.hero-bg { animation: none; opacity: 0.38; filter: saturate(0.8); }
+#forest-dust { display: none; }
+.hero-vignette { background: linear-gradient(180deg, rgb(1 51 40 / 0.55) 0%, rgb(1 51 40 / 0.35) 40%, rgb(1 51 40 / 0.96) 100%); }
+.hero-kicker { font-family: var(--font-cod); font-size: 0.8125rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.hero-kicker .dot { display: none; }
+.hero-title { font-family: var(--font-titlu); font-weight: 700; font-variation-settings: normal; text-transform: uppercase; font-size: clamp(2.6rem, 9vw, 5.2rem); line-height: 0.95; letter-spacing: 0.005em; max-width: 14ch; }
+.btn-forest-accent, .btn-forest-ghost { border-radius: var(--radius-in); transition: background 0.2s ease; }
+.btn-forest-accent:hover, .btn-forest-ghost:hover { transform: none; }
+.btn-forest-ghost { backdrop-filter: none; border: 1.5px solid rgb(246 242 236 / 0.55); }
+
+.stats-ribbon { border-bottom: 2px solid var(--text); }
+.stat-item { border-left: 0; padding-left: 0; border-top: 2px solid var(--text); padding-top: var(--space-2); }
+.stat-num { font-weight: 700; font-size: clamp(2.2rem, 6vw, 3.4rem); line-height: 1; }
+.stat-label { font-size: 0.9375rem; color: var(--muted); }
+
+.story-media { border-radius: var(--radius); box-shadow: none; outline: 1px solid var(--text); outline-offset: 4px; }
+.story-media img { animation: none; }
+.story-caption { border-radius: 0; backdrop-filter: none; background: var(--primary); font-family: var(--font-cod); font-size: 0.75rem; }
+.story-eyebrow, .map-callout-tag { font-family: var(--font-cod); font-size: 0.8125rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--cupru-inchis); }
+.story-heading { font-size: clamp(1.9rem, 4.6vw, 2.8rem); line-height: 1.04; }
+.story-text { color: oklch(24% 0.015 40); }
+
+.map-callout { border-radius: var(--radius); box-shadow: none; border-bottom: 3px double var(--accent); }
+.map-callout-bg { animation: none; }
+.map-callout-overlay { background: rgb(1 51 40 / 0.9); }
+.map-callout-tag { color: var(--accent); }
+.map-callout-title { font-size: clamp(1.6rem, 3.4vw, 2.2rem); line-height: 1.05; }
+
+.lexicon-band::before { display: none; }
+.lexicon-band { border-bottom: 3px double var(--accent); }
+.lexicon-title { text-transform: uppercase; font-size: clamp(2rem, 5vw, 3rem); line-height: 1; }
+.lex-item-name { font-family: var(--font-titlu); font-weight: 600; letter-spacing: 0.01em; }
+.lex-item-num { font-family: var(--font-cod); }
+.lex-dot { border-radius: 0; }
+.lex-item.active .lex-dot { transform: none; }
+.lex-visual { border-radius: var(--radius); }
+.lex-visual-body { animation: none; }
+.lex-visual-title { font-size: clamp(1.8rem, 3.6vw, 2.4rem); line-height: 1.02; }
+.lex-tag { border-radius: var(--radius-in); font-family: var(--font-titlu); font-size: 0.9375rem; letter-spacing: 0.02em; }
+.source-meta { font-family: var(--font-cod); font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--cupru-inchis); }
+.source-row h3 { font-size: 1.3rem; }
+@media (max-width: 860px) {
+  .lex-item { border-radius: var(--radius-in); }
+}
+
+.filters-summary { font-family: var(--font-titlu); font-size: 1.25rem; text-transform: uppercase; letter-spacing: 0.02em; }
+#filters-form legend, label { font-family: var(--font-titlu); font-size: 0.9375rem; font-weight: 600; letter-spacing: 0.02em; }
+input, select, textarea { border-color: rgb(16 12 13 / 0.4); }
+.results-header h2 { text-transform: uppercase; }
+.catalog-list { gap: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); border-top: 2px solid var(--text); }
+.catalog-card { border-radius: 0; border-width: 0 0 1px; border-color: rgb(16 12 13 / 0.18); background: transparent; padding-inline: 2px; }
+.catalog-card h3 { font-size: 1.3rem; line-height: 1.1; }
+.catalog-card .price { font-size: 1.3rem; }
+.list-status { border-radius: var(--radius-in); }
+
+.map-root { --map-land: #ebe5d9; --map-forest: oklch(82% 0.06 142); --map-radius: var(--radius); }
+.map-btn, .map-card, .map-legend-body, .map-root .maplibregl-ctrl-group, .map-overlay-box, .map-menu, .map-banner { border-radius: var(--radius); }
+.map-btn { font-family: var(--font-titlu); font-size: 1.0625rem; border-color: rgb(16 12 13 / 0.35); }
+.map-card .btn { border-radius: var(--radius-in); }
+.map-card-title { font-family: var(--font-titlu); font-size: 1.3rem; }
+.map-legend-label { font-family: var(--font-titlu); letter-spacing: 0.02em; }
+.map-key-fasonat { border-radius: 0; box-shadow: 0 0 0 1.25px var(--primary); }
+.map-key-picior { border-radius: 0; width: 13px; height: 12px; box-shadow: none; clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  background: linear-gradient(var(--c-picior), var(--c-picior)) padding-box; filter: drop-shadow(0 0 0.6px var(--primary)) drop-shadow(0 0 0.6px var(--primary)); }
+
+
+.sheet-panel { --sheet-radius: 6px; }
+.sheet-head { border-bottom: 3px double var(--accent); padding-bottom: var(--space-3); }
+.sheet-title { font-family: var(--font-titlu); font-size: 2rem; line-height: 1; text-transform: uppercase; }
+.sheet-numbers { gap: 0; border: 1px solid var(--text); }
+.sheet-numbers > div { flex: 1 1 100px; padding: var(--space-2) var(--space-3); border-right: 1px solid var(--text); }
+.sheet-numbers > div:last-child { border-right: 0; }
+.sheet-label { font-family: var(--font-cod); font-size: 0.75rem; color: var(--text); }
+.sheet-big { font-size: 1.75rem; line-height: 1.1; }
+.sheet-h { font-family: var(--font-titlu); font-size: 1.25rem; font-weight: 700; color: var(--text); text-transform: uppercase; letter-spacing: 0.01em; }
+.sheet-alert { border-radius: 0; background: repeating-linear-gradient(-45deg, rgb(1 51 40 / 0.07) 0 3px, transparent 3px 8px), oklch(88% 0.05 145); color: oklch(24% 0.05 160); }
+.sheet-alert-title { font-family: var(--font-titlu); font-size: 1.2rem; }
+.sheet-alert-soft { background: oklch(90% 0.04 60); color: var(--chip-text); }
+.sheet-actions .btn { border-radius: var(--radius-in); }
+.sheet-code { font-family: var(--font-cod); color: var(--cupru-inchis); }
+.sheet-docs a { font-family: var(--font-titlu); font-size: 1.125rem; }
+
+.fav-btn { border-radius: var(--radius-in); font-family: var(--font-titlu); font-size: 1rem; letter-spacing: 0.02em; }
+.sv h2, .ov h2 { text-transform: uppercase; font-size: clamp(1.8rem, 5vw, 2.4rem); line-height: 1; }
+.sv-card-title, .sv-compare-card h3 { font-family: var(--font-titlu); }
+.sv .card, .ov .card, .sv-card, .ov-kpi, .ov-chart-card, .ov-table-card, .sv-compare-card { border-radius: var(--radius); box-shadow: none; }
+.sv-badge { border-radius: var(--radius-in); font-family: var(--font-titlu); }
+.ov-kpi-value { font-weight: 700; }
+.ov-kpi-label, .ov-small, .sv-facts dt { font-family: var(--font-cod); font-size: 0.75rem; }
+.sv-table td, .ov-table td, .ov-table .is-num { font-variant-numeric: tabular-nums; }
+.sv-table thead th, .ov-table thead th { font-family: var(--font-titlu); font-size: 0.9375rem; letter-spacing: 0.02em; border-bottom: 1.5px solid var(--text); }
+.ov-search { border-radius: var(--radius-in); }
+.ov-meter, .ov-meter span { border-radius: 0; }
+
+/* ---------- Crenguțe discrete pe fundalul întregului site ---------- */
+body {
+  background-image: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="420" height="420" viewBox="0 0 420 420"%3E%3Cg fill="none" stroke="%23013328" stroke-opacity=".09" stroke-width="1.1" stroke-linecap="round"%3E%3Cpath d="M30 90 Q75 49 128 21" stroke-width="1.4"/%3E%3Cpath d="M39 84 l4.0 -14.8"/%3E%3Cpath d="M39 84 l15.2 1.3"/%3E%3Cpath d="M48 77 l3.8 -14.0"/%3E%3Cpath d="M48 77 l14.5 1.3"/%3E%3Cpath d="M57 71 l3.6 -13.3"/%3E%3Cpath d="M57 71 l13.8 1.2"/%3E%3Cpath d="M66 65 l3.4 -12.6"/%3E%3Cpath d="M66 65 l13.0 1.1"/%3E%3Cpath d="M75 59 l3.2 -11.9"/%3E%3Cpath d="M75 59 l12.3 1.1"/%3E%3Cpath d="M84 52 l3.0 -11.2"/%3E%3Cpath d="M84 52 l11.6 1.0"/%3E%3Cpath d="M93 46 l2.8 -10.5"/%3E%3Cpath d="M93 46 l10.9 1.0"/%3E%3Cpath d="M101 40 l2.6 -9.8"/%3E%3Cpath d="M101 40 l10.1 0.9"/%3E%3Cpath d="M110 34 l2.4 -9.1"/%3E%3Cpath d="M110 34 l9.4 0.8"/%3E%3Cpath d="M119 27 l2.3 -8.4"/%3E%3Cpath d="M119 27 l8.7 0.8"/%3E%3Cpath d="M250 40 Q206 74 155 95" stroke-width="1.4"/%3E%3Cpath d="M240 46 l-4.5 12.5"/%3E%3Cpath d="M240 46 l-13.1 -2.3"/%3E%3Cpath d="M231 51 l-4.3 11.8"/%3E%3Cpath d="M231 51 l-12.4 -2.2"/%3E%3Cpath d="M221 56 l-4.1 11.2"/%3E%3Cpath d="M221 56 l-11.7 -2.1"/%3E%3Cpath d="M212 62 l-3.8 10.5"/%3E%3Cpath d="M212 62 l-11.0 -1.9"/%3E%3Cpath d="M202 68 l-3.6 9.9"/%3E%3Cpath d="M202 68 l-10.3 -1.8"/%3E%3Cpath d="M193 73 l-3.4 9.2"/%3E%3Cpath d="M193 73 l-9.7 -1.7"/%3E%3Cpath d="M183 78 l-3.1 8.6"/%3E%3Cpath d="M183 78 l-9.0 -1.6"/%3E%3Cpath d="M174 84 l-2.9 7.9"/%3E%3Cpath d="M174 84 l-8.3 -1.5"/%3E%3Cpath d="M164 90 l-2.6 7.2"/%3E%3Cpath d="M164 90 l-7.6 -1.3"/%3E%3Cpath d="M300 300 Q261 248 235 187" stroke-width="1.4"/%3E%3Cpath d="M295 291 l-13.5 -4.9"/%3E%3Cpath d="M295 291 l2.5 -14.2"/%3E%3Cpath d="M289 281 l-12.9 -4.7"/%3E%3Cpath d="M289 281 l2.4 -13.5"/%3E%3Cpath d="M284 272 l-12.3 -4.5"/%3E%3Cpath d="M284 272 l2.3 -12.9"/%3E%3Cpath d="M278 262 l-11.7 -4.3"/%3E%3Cpath d="M278 262 l2.2 -12.3"/%3E%3Cpath d="M273 253 l-11.2 -4.1"/%3E%3Cpath d="M273 253 l2.1 -11.7"/%3E%3Cpath d="M268 244 l-10.6 -3.8"/%3E%3Cpath d="M268 244 l2.0 -11.1"/%3E%3Cpath d="M262 234 l-10.0 -3.6"/%3E%3Cpath d="M262 234 l1.8 -10.5"/%3E%3Cpath d="M257 225 l-9.4 -3.4"/%3E%3Cpath d="M257 225 l1.7 -9.8"/%3E%3Cpath d="M251 216 l-8.8 -3.2"/%3E%3Cpath d="M251 216 l1.6 -9.2"/%3E%3Cpath d="M246 206 l-8.2 -3.0"/%3E%3Cpath d="M246 206 l1.5 -8.6"/%3E%3Cpath d="M240 197 l-7.6 -2.8"/%3E%3Cpath d="M240 197 l1.4 -8.0"/%3E%3Cpath d="M60 330 Q110 340 154 364" stroke-width="1.4"/%3E%3Cpath d="M70 334 l11.5 -4.2"/%3E%3Cpath d="M70 334 l6.1 10.6"/%3E%3Cpath d="M81 338 l10.9 -4.0"/%3E%3Cpath d="M81 338 l5.8 10.0"/%3E%3Cpath d="M91 341 l10.2 -3.7"/%3E%3Cpath d="M91 341 l5.4 9.4"/%3E%3Cpath d="M102 345 l9.5 -3.5"/%3E%3Cpath d="M102 345 l5.1 8.8"/%3E%3Cpath d="M112 349 l8.8 -3.2"/%3E%3Cpath d="M112 349 l4.7 8.1"/%3E%3Cpath d="M123 353 l8.1 -3.0"/%3E%3Cpath d="M123 353 l4.3 7.5"/%3E%3Cpath d="M133 357 l7.5 -2.7"/%3E%3Cpath d="M133 357 l4.0 6.9"/%3E%3Cpath d="M144 360 l6.8 -2.5"/%3E%3Cpath d="M144 360 l3.6 6.3"/%3E%3Cpath d="M180 210 Q178 174 192 141" stroke-width="1.4"/%3E%3Cpath d="M182 200 l-5.1 -8.8"/%3E%3Cpath d="M182 200 l7.8 -6.6"/%3E%3Cpath d="M183 190 l-4.7 -8.2"/%3E%3Cpath d="M183 190 l7.2 -6.1"/%3E%3Cpath d="M185 180 l-4.3 -7.5"/%3E%3Cpath d="M185 180 l6.6 -5.6"/%3E%3Cpath d="M187 171 l-3.9 -6.8"/%3E%3Cpath d="M187 171 l6.0 -5.1"/%3E%3Cpath d="M189 161 l-3.5 -6.1"/%3E%3Cpath d="M189 161 l5.4 -4.5"/%3E%3Cpath d="M190 151 l-3.1 -5.4"/%3E%3Cpath d="M190 151 l4.8 -4.0"/%3E%3C/g%3E%3C/svg%3E');
+  background-size: 420px 420px;
+  background-repeat: repeat;
+  background-attachment: fixed;
+}
