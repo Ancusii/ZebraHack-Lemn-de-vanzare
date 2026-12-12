@@ -132,6 +132,7 @@
         <p class="muted" style="margin:10px 0 0; font-size:0.9375rem;">
           Deschide o partidă din hartă sau listă pentru a vedea distanța, coordonatele și ruta spre ea.
         </p>
+        <p data-field-feedback role="status" aria-live="polite" class="muted" style="margin:8px 0 0; font-size:0.85rem;"></p>
       `;
       return;
     }
@@ -224,8 +225,10 @@
       (pos) => {
         state.gpsCoords = [pos.coords.longitude, pos.coords.latitude];
         state.refPoint = { type: 'gps', coords: state.gpsCoords };
-        setFeedback('Poziția GPS a fost actualizată.');
         renderPanel();
+        setFeedback(state.lot
+          ? 'Poziția GPS a fost actualizată.'
+          : 'Poziția GPS a fost actualizată. Deschide o partidă ca să vezi distanța până la ea.');
       },
       (err) => {
         if (err && err.code === err.PERMISSION_DENIED) {
@@ -255,10 +258,13 @@
 
     try {
       let detail = null;
-      if (typeof window.RomsilvaAPI === 'object' && typeof window.RomsilvaAPI.getPartidaById === 'function') {
-        detail = await window.RomsilvaAPI.getPartidaById(id);
+      if (typeof apiGet === 'function') {
+        detail = await apiGet(`/partizi/${encodeURIComponent(id)}`);
       } else if (typeof window.apiGet === 'function') {
         detail = await window.apiGet(`/partizi/${encodeURIComponent(id)}`);
+      }
+      if (detail && detail.date && typeof detail.date === 'object' && !Array.isArray(detail.date)) {
+        detail = detail.date;
       }
       if (detail) {
         state.lot = detail;
