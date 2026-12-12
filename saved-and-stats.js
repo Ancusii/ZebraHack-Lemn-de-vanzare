@@ -23,7 +23,8 @@
     chartJsUrl: 'https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.js',
     endpoints: {
       statistici: '/partizi/statistici',
-      statisticiParams: { grupare: 'directie' },
+      // se încearcă pe rând până vine ceva pe direcții
+      grupari: ['directie', 'directie_silvica', 'directia', 'ds'],
       disponibil: '/romsilva/disponibil',
       partida: (id) => '/partizi/' + encodeURIComponent(id),
     },
@@ -47,7 +48,9 @@
     data: ['dataLicitatie', 'dataVanzare', 'data'],
     zone: ['zoneProtejate', 'zonaProtejata', 'ariiProtejate', 'natura2000', 'protejat'],
     // statistici pe direcție
-    grup: ['directie', 'directia', 'directieSilvica', 'grup', 'cheie', 'valoare', 'nume', 'name', 'label'],
+    // /partizi/statistici?grupare=directie -> { grupare, date: [{ cod, nr_partizi, volum_mc, pret_mediu_lei_mc }] }
+    // /romsilva/disponibil -> { date: [{ directie, directie_cheie, an, volum_mc, pe_picior_mc, fasonat_mc }] }
+    grup: ['directie', 'directia', 'directieSilvica', 'eticheta', 'denumire', 'nume', 'grup', 'cheie', 'valoare', 'name', 'label', 'cod'],
     nrPartizi: ['numarPartizi', 'nrPartizi', 'partizi', 'numar', 'count', 'nr'],
     volumVanzare: ['volumMc', 'volumTotalMc', 'volumTotal', 'volum', 'volumM3', 'totalVolum'],
     pretMediu: ['pretMediuLeiMc', 'pretLeiMcMediu', 'pretMediuMc', 'pretMediu', 'pretMediuM3', 'pretLeiMc'],
@@ -102,7 +105,7 @@
   function textOf(v) {
     if (v == null) return '';
     if (Array.isArray(v)) return v.map(textOf).filter(Boolean).join(', ');
-    if (typeof v === 'object') return textOf(pick(v, ['denumire', 'nume', 'name', 'specie', 'label', 'cod']));
+    if (typeof v === 'object') return textOf(pick(v, ['eticheta', 'denumire', 'nume', 'name', 'specie', 'label', 'cod']));
     return String(v).trim();
   }
 
@@ -165,7 +168,7 @@
 
   /* ---------- 3. NORMALIZAREA UNEI PARTIZI ---------- */
   function modLabel(v) {
-    const t = textOf(typeof v === 'object' && v ? pick(v, ['nume', 'cod', 'denumire']) : v).toLowerCase();
+    const t = textOf(typeof v === 'object' && v ? pick(v, ['cod', 'eticheta', 'nume']) : v).toLowerCase();
     if (!t) return '';
     if (t.includes('picior')) return 'Pe picior';
     if (t.includes('fason')) return 'Fasonat';
@@ -680,29 +683,57 @@
   }
 
   /* ---------- 8. PAGINA „STATISTICI” ---------- */
-  const ov = { root: null, loading: false, loaded: false, rows: [], warnings: [], showAll: false, sort: { key: 'disponibil', dir: -1 }, query: '', chart: null };
+  const ov = { raw: null, root: null, loading: false, loaded: false, rows: [], warnings: [], showAll: false, sort: { key: 'disponibil', dir: -1 }, query: '', chart: null };
 
   const dirKey = (name) =>
     String(name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
       .replace(/^(directia silvica|directia|d\.?\s?s\.?)\s+/, '').replace(/[^a-z0-9]/g, '');
 
+  // Caută ORIUNDE în răspuns (până la 5 niveluri) lista care arată cel mai mult a „rânduri pe direcții”.
   function findRows(res, allowNumberMap) {
-    if (!res) return [];
-    if (Array.isArray(res)) return res;
-    if (typeof res !== 'object') return [];
-    for (const k of ['rezultate', 'grupuri', 'perDirectie', 'directii', 'rows', 'items', 'results', 'date', 'data']) {
-      const v = pick(res, [k]);
-      if (Array.isArray(v)) return v;
-      if (v && typeof v === 'object' && (k === 'data' || k === 'date')) return findRows(v, allowNumberMap);
+    const candidates = [];
+    const isPlain = (x) => x && typeof x === 'object' && !Array.isArray(x);
+    const visit = (v, depth) => {
+      if (!v || typeof v !== 'object' || depth > 5) return;
+      if (Array.isArray(v)) {
+        if (v.length && v.every(isPlain)) candidates.push(v.map(flatten));
+        return;
+      }
+      const entries = Object.entries(v);
+      // { "Suceava": {...}, "Neamț": {...} }
+      if (entries.length >= 3 && entries.every(([, x]) => isPlain(x))) {
+        candidates.push(entries.map(([k, x]) => ({ directie: k, ...flatten(x) })));
+      }
+      // { "Suceava": 12345, ... }  — doar pentru disponibil
+      if (allowNumberMap && entries.length >= 3 && entries.every(([k, x]) => !isPlain(x) && num(x) != null && /[a-z]/i.test(k))) {
+        candidates.push(entries.map(([k, x]) => ({ directie: k, volum: x })));
+      }
+      for (const [, x] of entries) visit(x, depth + 1);
+    };
+    visit(res, 0);
+    const score = (arr) => {
+      const r = arr[0] || {};
+      const hasName = !!dirName(r);
+      const hasNum = Object.values(r).some((x) => typeof x === 'number' || (typeof x === 'string' && /^\s*-?[\d.,]+\s*$/.test(x)));
+      return (hasName ? 1000 : 0) + (hasNum ? 500 : 0) + Math.min(arr.length, 100);
+    };
+    candidates.sort((a, b) => score(b) - score(a));
+    return candidates[0] || [];
+  }
+
+  // { directie: {nume:"X"}, totaluri: {volum_mc: 5} } -> adăugăm și câmpurile din obiectele interioare
+  function flatten(r) {
+    const out = { ...r };
+    for (const [k, v] of Object.entries(r)) {
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
+        for (const [k2, v2] of Object.entries(v)) {
+          if (v2 == null || typeof v2 === 'object') continue;
+          if (!(k2 in out)) out[k2] = v2;
+          out[k + '_' + k2] = v2;
+        }
+      }
     }
-    for (const v of Object.values(res)) if (Array.isArray(v) && v.length && typeof v[0] === 'object') return v;
-    const objEntries = Object.entries(res).filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v));
-    if (objEntries.length >= 2) return objEntries.map(([k, v]) => ({ directie: k, ...v }));
-    if (allowNumberMap) {
-      const numEntries = Object.entries(res).filter(([, v]) => num(v) != null);
-      if (numEntries.length >= 2) return numEntries.map(([k, v]) => ({ directie: k, volum: v }));
-    }
-    return [];
+    return out;
   }
 
   // numele direcției: primul câmp text care NU e un număr (ex. „valoare: 123” nu e un nume)
@@ -711,10 +742,19 @@
       const t = textOf(pick(r, [k]));
       if (t && !/^[\d\s.,]+$/.test(t)) return t;
     }
-    return textOf(pickLike(r, ['directi'], { avoid: ['id', 'cod'], text: true }));
+    const like = textOf(pickLike(r, ['directi', 'nume', 'denumire', 'eticheta'], { avoid: ['id', 'cod'], text: true }));
+    if (like) return like;
+    // ultima variantă: primul câmp text care pare un nume (nu „m3”, nu „lei”, nu un cod)
+    for (const [k, v] of Object.entries(r || {})) {
+      if (typeof v !== 'string' || v.length < 3 || /^[\d\s.,-]+$/.test(v)) continue;
+      if (/^(id|cod|tip|unitate|grupare|moneda|url|link|an)$/i.test(k) || /unitat|moned|url/i.test(k)) continue;
+      return v.trim();
+    }
+    return '';
   }
 
   function parseStatistici(res) {
+    const _res = res;
     const raw = findRows(res, false);
     const rows = raw.map((r) => {
       const vanzare = num(pick(r, F.volumVanzare)) ?? num(pickLike(r, ['volum'], { numeric: true }));
@@ -730,7 +770,7 @@
         pretM3,
       };
     }).filter((r) => r.directie);
-    diagnose('/partizi/statistici?grupare=directie', raw, rows, ['nrPartizi', 'vanzare', 'pretM3']);
+    diagnose('/partizi/statistici', raw, rows, ['nrPartizi', 'vanzare', 'pretM3'], _res);
     return rows;
   }
 
@@ -738,40 +778,47 @@
     const raw = findRows(res, true);
     const rows = raw.map((r) => ({
       directie: dirName(r),
+      cheie: textOf(pick(r, ['directieCheie', 'cheie'])),
       disponibil: num(pick(r, F.volumDisponibil)) ?? num(pickLike(r, ['disponibil', 'volum'], { numeric: true })),
+      pePicior: num(pick(r, ['pePiciorMc', 'pePicior'])),
+      fasonat: num(pick(r, ['fasonatMc', 'fasonat'])),
     })).filter((r) => r.directie);
-    diagnose('/romsilva/disponibil', raw, rows, ['disponibil']);
+    diagnose('/romsilva/disponibil', raw, rows, ['disponibil'], res);
     return rows;
   }
 
-  function diagnose(endpoint, raw, rows, keys) {
+  function diagnose(endpoint, raw, rows, keys, res) {
     const missing = keys.filter((k) => rows.length && rows.every((r) => r[k] == null));
     if (!rows.length || missing.length) {
       console.warn(`[saved-and-stats] ${endpoint}: nu am recunoscut ${!rows.length ? 'direcțiile' : missing.join(', ')}. ` +
-        'Adaugă numele câmpului în obiectul F din saved-and-stats.js. Primul rând primit:', raw[0]);
+        'Răspunsul complet:', res);
     }
   }
 
   function mergeRows(stats, disp) {
-    const map = new Map();
-    const get = (name) => {
-      const k = dirKey(name);
-      if (!map.has(k)) map.set(k, { directie: name, nrPartizi: null, vanzare: null, disponibil: null, pretM3: null });
-      return map.get(k);
-    };
+    const byKey = new Map();
+    const rows = [];
     const add = (a, b) => (b == null ? a : (a || 0) + b);
+    const blank = (name) => ({ directie: name, nrPartizi: null, vanzare: null, disponibil: null, pretM3: null, pePicior: null, fasonat: null });
+    // 1. disponibil Romsilva: are nume frumos (cu diacritice) + cheie
+    for (const d of disp) {
+      let r = byKey.get(dirKey(d.directie)) || (d.cheie && byKey.get(dirKey(d.cheie)));
+      if (!r) { r = blank(d.directie); rows.push(r); }
+      r.disponibil = add(r.disponibil, d.disponibil);
+      r.pePicior = add(r.pePicior, d.pePicior);
+      r.fasonat = add(r.fasonat, d.fasonat);
+      byKey.set(dirKey(d.directie), r);
+      if (d.cheie) byKey.set(dirKey(d.cheie), r);
+    }
+    // 2. statistici din catalog: le potrivim după nume sau după cheie
     for (const s of stats) {
-      const r = get(s.directie);
-      r.directie = s.directie;
+      let r = byKey.get(dirKey(s.directie));
+      if (!r) { r = blank(s.directie); rows.push(r); byKey.set(dirKey(s.directie), r); }
       r.nrPartizi = add(r.nrPartizi, s.nrPartizi);
       r.vanzare = add(r.vanzare, s.vanzare);
       if (s.pretM3 != null) r.pretM3 = s.pretM3;
     }
-    for (const d of disp) {
-      const r = get(d.directie);
-      r.disponibil = add(r.disponibil, d.disponibil);
-    }
-    return [...map.values()].map((r) => ({
+    return rows.map((r) => ({
       ...r,
       procent: r.vanzare != null && r.disponibil ? (r.vanzare / r.disponibil) * 100 : null,
     }));
@@ -796,26 +843,37 @@
     ov.loading = true;
     ov.root.innerHTML = `<div class="ov-loading" role="status"><span class="ov-spinner" aria-hidden="true"></span>Se încarcă statisticile pe direcții silvice…</div>`;
 
-    const [st, di] = await Promise.allSettled([
-      callApi(CFG.endpoints.statistici, CFG.endpoints.statisticiParams),
-      callApi(CFG.endpoints.disponibil),
-    ]);
+    // statisticile: încercăm valorile posibile pentru ?grupare= până primim rânduri pe direcții
+    const loadStats = async () => {
+      let last = null;
+      for (const g of CFG.endpoints.grupari) {
+        last = await callApi(CFG.endpoints.statistici, { grupare: g });
+        const rows = parseStatistici(last);
+        if (rows.length) return { raw: last, rows, grupare: g };
+      }
+      return { raw: last, rows: [], grupare: null };
+    };
+    const [st, di] = await Promise.allSettled([loadStats(), callApi(CFG.endpoints.disponibil)]);
     ov.loading = false;
 
     const why = (r) => (r && r.message) || String(r);
     const warnings = [];
-    const stats = st.status === 'fulfilled' ? parseStatistici(st.value) : [];
+    const stats = st.status === 'fulfilled' ? st.value.rows : [];
     const disp = di.status === 'fulfilled' ? parseDisponibil(di.value) : [];
-    if (st.status === 'rejected') warnings.push('Nu am putut încărca partizile scoase la vânzare (' + why(st.reason) + ').');
-    else if (!stats.length) warnings.push('Nu am primit date despre partizile scoase la vânzare.');
-    if (di.status === 'rejected') warnings.push('Nu am putut încărca volumul disponibil Romsilva (' + why(di.reason) + ').');
-    else if (!disp.length) warnings.push('Nu am primit date despre volumul disponibil Romsilva.');
+    ov.raw = {
+      statistici: st.status === 'fulfilled' ? st.value.raw : null,
+      disponibil: di.status === 'fulfilled' ? di.value : null,
+    };
+    if (st.status === 'rejected') warnings.push({ text: 'Nu am putut încărca partizile scoase la vânzare (' + why(st.reason) + ').' });
+    else if (!stats.length) warnings.push({ text: 'Nu am recunoscut datele despre partizile scoase la vânzare.', src: 'statistici' });
+    if (di.status === 'rejected') warnings.push({ text: 'Nu am putut încărca volumul disponibil Romsilva (' + why(di.reason) + ').' });
+    else if (!disp.length) warnings.push({ text: 'Nu am recunoscut datele despre volumul disponibil Romsilva.', src: 'disponibil' });
 
     if (!stats.length && !disp.length) {
       ov.root.innerHTML = `
         <div class="card ov-error" role="alert">
           <h3>Statisticile nu sunt disponibile momentan</h3>
-          ${warnings.map((w) => `<p>${esc(w)}</p>`).join('')}
+          ${warnings.map(warnHTML).join('')}
           <button type="button" class="btn btn-primary" data-ov="reload">Încearcă din nou</button>
         </div>`;
       return;
@@ -824,6 +882,17 @@
     ov.warnings = warnings;
     ov.loaded = true;
     renderOverview();
+  }
+
+  // Avertisment + (pentru echipă) ce a trimis API-ul, ca să putem potrivi câmpurile.
+  function warnHTML(w) {
+    const raw = w.src && ov.raw && ov.raw[w.src];
+    const json = raw == null ? '' : JSON.stringify(raw, null, 2);
+    return `<div class="ov-warn" role="status"><p>⚠ ${esc(w.text)}</p>${json ? `
+      <details class="ov-debug"><summary>Pentru echipă: ce a trimis API-ul</summary>
+        <button type="button" class="btn btn-secondary ov-small" data-ov="copy" data-src="${w.src}">Copiază răspunsul</button>
+        <pre>${esc(json.length > 3000 ? json.slice(0, 3000) + '\n…' : json)}</pre>
+      </details>` : ''}</div>`;
   }
 
   const kpiHTML = (label, value, hint) =>
@@ -844,7 +913,7 @@
           </div>
           <button type="button" class="btn btn-secondary" data-ov="reload">Reîncarcă</button>
         </header>
-        ${ov.warnings.map((w) => `<p class="ov-warn" role="status">⚠ ${esc(w)}</p>`).join('')}
+        ${ov.warnings.map(warnHTML).join('')}
 
         <div class="ov-kpis">
           ${kpiHTML('Disponibil la Romsilva', fmtM3(t.disponibil), top ? `cel mai mult: ${esc(top.directie)}` : '')}
@@ -979,6 +1048,7 @@
               afterBody: (items) => {
                 const r = shown[items[0].dataIndex];
                 const out = [];
+                if (r.pePicior != null || r.fasonat != null) out.push(`Disponibil: ${fmtM3(r.pePicior)} pe picior · ${fmtM3(r.fasonat)} fasonat`);
                 if (r.procent != null) out.push(`Ajuns în catalog: ${fmtPct(r.procent)} din disponibil`);
                 if (r.nrPartizi != null) out.push(`Partizi: ${fmtNr(r.nrPartizi)}`);
                 if (r.pretM3 != null) out.push(`Preț mediu: ${fmtLeiM3(r.pretM3)}`);
@@ -1009,6 +1079,12 @@
     const btn = e.target.closest('[data-ov]');
     if (!btn) return;
     if (btn.dataset.ov === 'reload') loadOverview(true);
+    else if (btn.dataset.ov === 'copy') {
+      const txt = JSON.stringify(ov.raw && ov.raw[btn.dataset.src], null, 2);
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject())
+        .then(() => { btn.textContent = 'Copiat ✓'; })
+        .catch(() => { btn.textContent = 'Selectează textul de mai jos și copiază-l'; });
+    }
     else if (btn.dataset.ov === 'toggle-all') {
       ov.showAll = !ov.showAll;
       btn.textContent = ov.showAll ? `Doar primele ${CFG.topDirectii}` : `Toate cele ${ov.rows.length}`;
