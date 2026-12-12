@@ -662,7 +662,6 @@
       if (v == null) return '';
       let s;
       if (typeof v === 'number') s = String(Math.round(v * 100) / 100).replace('.', ',');
-      else if (typeof v === 'object') s = '="' + v.textCode + '"';
       else {
         s = String(v);
         if (/^[=+\-@]/.test(s)) s = "'" + s; // fără formule injectate în Excel
@@ -671,7 +670,7 @@
     };
     const lines = [cols.map((c) => cell(c[0])).join(';')];
     for (const p of list) {
-      const row = { ...p, cod: { textCode: p.cod || p.id }, specieCsv: p.specie || 'Specie necunoscută' };
+      const row = { ...p, cod: p.cod || p.id, specieCsv: p.specie || 'Specie necunoscută' };
       lines.push(cols.map((c) => cell(row[c[1]])).join(';'));
     }
     const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
@@ -1014,7 +1013,7 @@
             <h3>Cât din lemnul disponibil a ajuns în catalog</h3>
             ${many ? `<button type="button" class="btn btn-secondary ov-small" data-ov="toggle-all">${ov.showAll ? `Doar primele ${CFG.topDirectii}` : `Toate cele ${ov.rows.length}`}</button>` : ''}
           </div>
-          <p class="ov-card-sub">Bara deschisă = tot lemnul disponibil la Romsilva în 2026. Bara închisă = partea scoasă deja la vânzare${ov.split ? ' în catalogul Romsilva (partizile ASFOR sunt numărate separat, în tabel)' : ''}. În m³, ordonat după disponibil.</p>
+          <p class="ov-card-sub">Bara deschisă = tot lemnul disponibil la Romsilva în 2026. Bara închisă = partea scoasă deja la vânzare${ov.split ? ' în catalogul Romsilva (fără partizile ASFOR)' : ''}. În m³, ordonat după disponibil.</p>
           ${ov.fara ? `<p class="ov-card-sub">${fmtNr(ov.fara)} partizi fără coordonate nu sunt incluse.</p>` : ''}
           ${ov.dupRemoved ? `<p class="ov-card-sub">${fmtNr(ov.dupRemoved)} partizi apăreau de mai multe ori (același cod în același ocol, scoase din nou la licitație) — le-am numărat o singură dată.</p>` : ''}
           <div class="ov-chart-wrap"><canvas id="ov-chart" role="img" aria-label="Grafic: volum disponibil și volum scos la vânzare pe direcții silvice. Aceleași date sunt în tabelul de mai jos."></canvas></div>
@@ -1039,7 +1038,6 @@
     ['vanzare', 'În catalog', (r) => (r.faraPartizi ? '<span class="muted">nicio partidă</span>' : fmtM3(r.vanzare))],
     ['procent', '% ajuns în catalog', (r) => r.procent == null ? '—'
       : `<span class="ov-meter" aria-hidden="true"><span style="width:${Math.min(100, r.procent).toFixed(1)}%"></span></span>${fmtPct(r.procent)}`],
-    ['altVol', 'Alte surse (ASFOR)', (r) => (r.altVol ? `${fmtM3(r.altVol)} <span class="muted">· ${fmtNr(r.nrAlt)}</span>` : '—'), 'split'],
     ['nrPartizi', 'Partizi', (r) => fmtNr(r.nrPartizi)],
     ['pretM3', 'Preț mediu', (r) => fmtLeiM3(r.pretM3)],
   ];
