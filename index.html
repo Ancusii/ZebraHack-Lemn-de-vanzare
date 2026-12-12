@@ -10,9 +10,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
 
-  <!-- CSS de bază (Omul 3) + CSS Intro (Omul 1) -->
+  <!-- CSS de bază + CSS Intro -->
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="intro.css">
+
+  <!-- MapLibre GL JS (CDN pentru hartă) -->
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.2.0/dist/maplibre-gl.css">
+  <script src="https://unpkg.com/maplibre-gl@5.2.0/dist/maplibre-gl.js" defer></script>
 
   <!-- Colegii își vor adăuga aici fișierele lor CSS (ex. filters.css, modal.css, charts.css) -->
 </head>
@@ -21,7 +25,7 @@
   <!-- Banner global de stare (loading / eroare / gol) -->
   <div id="global-status" hidden></div>
 
-  <!-- Bara de navigare (jos pe mobil, sus pe desktop) -->
+  <!-- Bara de navigare -->
   <nav class="tabbar" role="tablist" aria-label="Secțiuni principale">
     <button type="button" role="tab" data-target="view-intro" aria-selected="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3L4 14h6v7h4v-7h6L12 3z"/></svg>
@@ -42,7 +46,7 @@
   </nav>
 
   <!-- =========================================================
-       ECRAN 1: INTRODUCERE & LEXICON SILVIC (OMUL 1)
+       ECRAN 1: INTRODUCERE & LEXICON SILVIC
        ========================================================= -->
   <main id="view-intro" class="view">
     <section class="hero-forest">
@@ -140,7 +144,7 @@
       </div>
     </section>
 
-    <section class="lexicon-band">
+    <section class="lexicon-band" id="dictionar-zona-protejata">
       <div class="container">
         <div class="lexicon-header">
           <div>
@@ -202,18 +206,24 @@
   </main>
 
   <!-- =========================================================
-       ECRAN 2: CATALOG & HARTĂ (OMUL 2 + OMUL 3)
+       ECRAN 2: CATALOG & HARTĂ
        ========================================================= -->
-  <section id="view-catalog" class="view" hidden>
+  <section id="view-catalog" class="view" data-mode="map" hidden>
     <div class="container">
       <div id="filters-container"></div>
-      <div id="map-container"></div>
+
+      <div class="catalog-mode-switch" id="catalog-mode-switch">
+        <button type="button" class="btn btn-primary" data-catalog-mode="map" aria-pressed="true">Hartă</button>
+        <button type="button" class="btn btn-secondary" data-catalog-mode="list" aria-pressed="false">Listă</button>
+      </div>
+
+      <div id="map"></div>
       <div id="partizi-list"></div>
     </div>
   </section>
 
   <!-- =========================================================
-       ECRAN 3: STATISTICI & VOLUM DISPONIBIL (OMUL 4)
+       ECRAN 3: STATISTICI & VOLUM DISPONIBIL
        ========================================================= -->
   <section id="view-stats" class="view" hidden>
     <div class="container">
@@ -222,7 +232,7 @@
   </section>
 
   <!-- =========================================================
-       ECRAN 4: SALVATE & COMPARAȚIE (OMUL 4)
+       ECRAN 4: SALVATE & COMPARAȚIE
        ========================================================= -->
   <section id="view-saved" class="view" hidden>
     <div class="container">
@@ -230,12 +240,12 @@
     </div>
   </section>
 
-  <!-- MODAL DETALII PARTIDĂ (OMUL 3) -->
-  <div id="lot-modal" hidden></div>
+  <!-- FIȘA PARTIDEI / BOTTOM SHEET -->
+  <div id="lot-sheet" hidden></div>
 
   <!-- Scripturi -->
   <script src="api.js"></script>
   <script src="intro.js"></script>
-  <!-- Colegii își vor adăuga aici scripturile lor (catalog-list.js, map-modal.js, saved-and-stats.js) -->
+  <!-- Colegii își vor adăuga aici scripturile lor (catalog-list.js, map-and-modal.js, saved-and-stats.js) -->
 </body>
 </html>

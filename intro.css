@@ -578,8 +578,27 @@
   letter-spacing: 0.06em;
 }
 
+/* Comutator Hartă / Listă (ascuns pe desktop, vizibil pe mobil) */
+.catalog-mode-switch {
+  display: none;
+}
+
 /* RESPONSIVE TELEFON */
 @media (max-width: 860px) {
+  .catalog-mode-switch {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  #view-catalog[data-mode="map"] #partizi-list {
+    display: none;
+  }
+
+  #view-catalog[data-mode="list"] #map {
+    display: none;
+  }
+
   .split-story,
   .sources-grid {
     grid-template-columns: 1fr;

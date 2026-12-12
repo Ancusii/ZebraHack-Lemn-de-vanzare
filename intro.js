@@ -14,13 +14,28 @@ function switchView(viewId) {
   });
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
-
-  // Notifică modulele colegilor când se deschide secțiunea lor
   document.dispatchEvent(new CustomEvent('viewchange', { detail: { viewId } }));
 }
 
 document.querySelectorAll('.tabbar button').forEach(btn => {
   btn.addEventListener('click', () => switchView(btn.dataset.target));
+});
+
+// Comutator Hartă / Listă pe telefon în tabul Catalog
+document.querySelectorAll('[data-catalog-mode]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const mode = btn.dataset.catalogMode;
+    const catalogView = document.getElementById('view-catalog');
+    if (catalogView) catalogView.dataset.mode = mode;
+
+    document.querySelectorAll('[data-catalog-mode]').forEach(b => {
+      const active = b.dataset.catalogMode === mode;
+      b.className = active ? 'btn btn-primary' : 'btn btn-secondary';
+      b.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+
+    document.dispatchEvent(new CustomEvent('catalogmodechange', { detail: { mode } }));
+  });
 });
 
 // 2. PARTICULE DE LUMINĂ ÎN PĂDURE (CANVAS CONTINUU)
@@ -117,6 +132,13 @@ const LEXICON_TERMS = [
     tagClass: "neutral",
     desc: "Disponibilul arată volumul total oferit de Romsilva în 2026 pe fiecare județ, iar specia indică esența lemnului (fag, molid, stejar, brad etc.).",
     img: "https://images.unsplash.com/photo-1425913397330-cf8af2ff40a1?auto=format&fit=crop&w=1000&q=80"
+  },
+  {
+    name: "Zonă protejată",
+    tag: "Arie naturală / Natura 2000",
+    tagClass: "neutral",
+    desc: "Pădure aflată într-un parc natural, rezervație sau sit Natura 2000. Exploatarea lemnului este permisă doar cu avize speciale și reguli stricte privind perioada tăierii și protejarea biodiversității.",
+    img: "https://images.unsplash.com/photo-1501854140801-50d01698950b?auto=format&fit=crop&w=1000&q=80"
   }
 ];
 
@@ -216,3 +238,21 @@ const LEXICON_TERMS = [
 
   counters.forEach(c => observer.observe(c));
 })();
+
+// 5. DESCHIDERE TERMEN DIN FIȘA PARTIDEI
+window.openLexiconTerm = function (termName) {
+  switchView('view-intro');
+  const idx = LEXICON_TERMS.findIndex(t => t.name.toLowerCase() === termName.toLowerCase());
+  const buttons = document.querySelectorAll('#lexicon-list .lex-item');
+  if (idx !== -1 && buttons[idx]) {
+    buttons[idx].click();
+  }
+  const section = document.getElementById('dictionar-zona-protejata');
+  if (section) {
+    section.scrollIntoView({ behavior: 'smooth' });
+  }
+};
+
+if (window.location.hash === '#dictionar-zona-protejata') {
+  window.addEventListener('DOMContentLoaded', () => window.openLexiconTerm('Zonă protejată'));
+}
