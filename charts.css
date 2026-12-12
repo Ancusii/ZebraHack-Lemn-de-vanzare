@@ -1,0 +1,257 @@
+/* =====================================================================
+   charts.css — Omul 4 (Salvate & Compară + Statistici)
+   Folosește variabilele din style.css (Omul 1). Fiecare var() are o valoare
+   de rezervă, ca pagina să arate bine și dacă style.css nu e gata încă.
+   Clase proprii: .sv-* (salvate), .ov-* (statistici), .fav-btn (steluța).
+   ===================================================================== */
+
+:root {
+  /* culorile graficului (verificate pentru daltonism, contrast ≥ 3:1 pe alb) */
+  --chart-disponibil: #2f7d4a;
+  --chart-vanzare: #d97706;
+}
+
+/* style.css (Omul 1) folosește --muted; păstrăm și varianta veche ca rezervă */
+.sv, .ov, .fav-btn { --sv-muted: var(--muted, var(--text-muted, #5a6b60)); }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* ---------- Steluța „Salvează” (o folosesc și Omul 2 și Omul 3) ---------- */
+.fav-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--border, #dce3de);
+  border-radius: 999px;
+  background: var(--surface, #fff);
+  color: var(--text, #16211a);
+  font: inherit; font-size: 0.875rem; font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.fav-btn span[aria-hidden] { font-size: 1.05rem; line-height: 1; color: var(--accent, #d97706); }
+.fav-btn:hover { border-color: var(--accent, #d97706); }
+.fav-btn.is-fav {
+  background: color-mix(in srgb, var(--accent, #d97706) 12%, var(--surface, #fff));
+  border-color: var(--accent, #d97706);
+}
+.fav-btn:focus-visible { outline: 2px solid var(--primary, #1e5631); outline-offset: 2px; }
+
+/* ---------- Titluri comune ---------- */
+/* titluri în același stil ca pagina de start (Fraunces) */
+.sv h2, .ov h2 {
+  margin: 0 0 4px; font-family: "Fraunces", Georgia, serif; font-weight: 600;
+  font-size: clamp(1.5rem, 3.2vw, 2rem); line-height: 1.2; color: var(--primary, #1e5631);
+}
+.sv h3, .ov h3 { margin: 0; font-size: 1.05rem; }
+.sv-card-title, .ov-kpi-value, .sv-compare-card h3 { font-family: "Fraunces", Georgia, serif; font-weight: 600; }
+.sv-sub, .ov-sub, .ov-card-sub { margin: 0; color: var(--sv-muted); }
+
+/* Rezervă pentru .card, dacă style.css nu o definește încă */
+.sv .card, .ov .card {
+  background: var(--surface, #fff);
+  border: 1px solid var(--border, #dce3de);
+  border-radius: var(--radius, 12px);
+  box-shadow: var(--shadow, 0 2px 12px rgba(0, 0, 0, 0.05));
+}
+
+/* =====================================================================
+   SALVATE & COMPARĂ
+   ===================================================================== */
+.sv { display: flex; flex-direction: column; gap: 20px; padding: 8px 0 32px; }
+
+.sv-head {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px;
+}
+.sv-count {
+  display: inline-block; min-width: 1.8em; padding: 1px 8px; margin-left: 4px;
+  border-radius: 999px; background: var(--primary, #1e5631); color: #fff;
+  font-size: 0.85rem; text-align: center; vertical-align: middle;
+}
+.sv-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sv-danger:hover { color: #b42318; border-color: #b42318; }
+
+.sv-msg:empty { display: none; }
+.sv-msg {
+  padding: 10px 14px; border-radius: var(--radius, 12px);
+  background: var(--surface-soft, #eef3ef); color: var(--text, #16211a); font-size: 0.925rem;
+}
+.sv-msg--ok { background: color-mix(in srgb, var(--primary, #1e5631) 12%, #fff); }
+.sv-msg--error { background: #fdecea; color: #8a1c12; }
+
+/* carduri */
+.sv-grid {
+  display: grid; gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+.sv-card {
+  display: flex; flex-direction: column; gap: 10px; padding: 16px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.sv-card.is-selected {
+  border-color: var(--primary, #1e5631);
+  box-shadow: 0 0 0 2px var(--primary, #1e5631);
+}
+.sv-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sv-pick {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 0.875rem; font-weight: 600; color: var(--sv-muted); cursor: pointer;
+}
+.sv-pick input { width: 18px; height: 18px; accent-color: var(--primary, #1e5631); cursor: pointer; }
+.sv-card-title { font-size: 1.1rem; line-height: 1.3; word-break: break-word; }
+.sv-card-loc { margin: -4px 0 0; color: var(--sv-muted); font-size: 0.9rem; }
+
+.sv-facts {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 0;
+  padding: 12px; border-radius: calc(var(--radius, 12px) - 4px);
+  background: var(--surface-soft, #eef3ef);
+}
+.sv-facts div { min-width: 0; }
+.sv-facts-wide { grid-column: 1 / -1; }
+.sv-facts dt { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--sv-muted); }
+.sv-facts dd { margin: 2px 0 0; font-weight: 500; overflow-wrap: anywhere; }
+.sv-strong { font-weight: 700 !important; color: var(--primary, #1e5631); }
+
+.sv-card-actions { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: 4px; }
+.sv-link-danger {
+  background: none; border: 0; padding: 6px 4px; font: inherit; font-size: 0.9rem;
+  color: var(--sv-muted); cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
+}
+.sv-link-danger:hover { color: #b42318; }
+
+/* etichete mod vânzare */
+.sv-badge {
+  display: inline-block; padding: 2px 10px; border-radius: 999px;
+  font-size: 0.78rem; font-weight: 600;
+  background: var(--surface-soft, #eef3ef); color: var(--text, #16211a);
+}
+.sv-badge--fasonat { background: color-mix(in oklch, var(--c-fasonat, #cc8b65) 32%, var(--surface, #fff)); color: #3b1e0e; }
+.sv-badge--picior { background: color-mix(in oklch, var(--c-picior, #2f7d4a) 28%, var(--surface, #fff)); color: #14361d; }
+
+/* specie necunoscută & zonă protejată */
+.sv-unknown { font-style: italic; color: var(--sv-muted) !important; font-weight: 400 !important; }
+.sv-protected {
+  align-self: flex-start; padding: 3px 10px; border-radius: 999px; cursor: pointer;
+  border: 1px solid #e7b45a; background: #fff6e5; color: #7a4a00;
+  font: inherit; font-size: 0.8rem; font-weight: 700;
+}
+.sv-protected:hover { background: #ffecc7; }
+.sv-protected-text { color: #7a4a00; font-weight: 600; }
+
+/* gol */
+.sv-empty { text-align: center; padding: 48px 24px; }
+.sv-empty-icon { font-size: 2.5rem; color: var(--accent, #d97706); line-height: 1; margin-bottom: 8px; }
+.sv-empty p { max-width: 460px; margin: 8px auto 20px; color: var(--sv-muted); }
+
+/* comparație */
+.sv-compare-hint {
+  margin: 0; padding: 16px; text-align: center;
+  border: 1px dashed var(--border, #dce3de); border-radius: var(--radius, 12px);
+  color: var(--sv-muted);
+}
+.sv-compare-card { padding: 16px; }
+.sv-compare-card h3 { margin-bottom: 12px; }
+.sv-table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.sv-table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 0.925rem; }
+.sv-table th, .sv-table td {
+  padding: 10px 12px; text-align: left; vertical-align: top;
+  border-bottom: 1px solid var(--border, #dce3de);
+}
+.sv-table thead th { font-size: 1rem; vertical-align: bottom; }
+.sv-table tbody th {
+  width: 160px; font-weight: 600; color: var(--sv-muted); white-space: nowrap;
+}
+.sv-table .is-best { background: color-mix(in srgb, var(--primary, #1e5631) 7%, transparent); }
+.sv-table .sv-row-price td { font-size: 1.05rem; }
+.sv-table .sv-row-price td.is-best strong { color: var(--primary, #1e5631); }
+.sv-best-tag {
+  display: block; width: fit-content; margin-top: 6px; padding: 2px 8px; border-radius: 999px;
+  background: var(--primary, #1e5631); color: #fff; font-size: 0.75rem; font-weight: 600;
+}
+.sv-diff { display: block; margin-top: 2px; font-size: 0.8rem; color: var(--sv-muted); }
+
+/* =====================================================================
+   STATISTICI
+   ===================================================================== */
+.ov { display: flex; flex-direction: column; gap: 20px; padding: 8px 0 32px; }
+.ov-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.ov-small { padding: 6px 12px; font-size: 0.85rem; }
+
+.ov-loading {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  min-height: 160px; color: var(--sv-muted);
+}
+.ov-spinner {
+  width: 22px; height: 22px; border-radius: 50%;
+  border: 3px solid var(--border, #dce3de); border-top-color: var(--primary, #1e5631);
+  animation: ov-spin 0.8s linear infinite;
+}
+@keyframes ov-spin { to { transform: rotate(360deg); } }
+
+.ov-warn {
+  margin: 0; padding: 10px 14px; border-radius: var(--radius, 12px);
+  background: #fff6e5; color: #7a4a00; font-size: 0.9rem;
+}
+.ov-error { padding: 24px; text-align: center; }
+.ov-error p { color: var(--sv-muted); }
+
+/* cifre mari */
+.ov-kpis { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.ov-kpi { display: flex; flex-direction: column; gap: 4px; padding: 16px; }
+.ov-kpi-label { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--sv-muted); }
+.ov-kpi-value { font-size: 1.55rem; line-height: 1.2; color: var(--text, #16211a); font-variant-numeric: tabular-nums; }
+.ov-kpi-hint { font-size: 0.85rem; color: var(--sv-muted); }
+
+/* grafic */
+.ov-chart-card, .ov-table-card { padding: 16px; }
+.ov-card-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px;
+}
+.ov-chart-wrap { position: relative; width: 100%; margin-top: 12px; }
+.ov-chart-error {
+  margin: 12px 0 0; padding: 16px; text-align: center; border-radius: var(--radius, 12px);
+  background: var(--surface-soft, #eef3ef); color: var(--sv-muted);
+}
+
+/* tabel */
+.ov-search {
+  min-width: 220px; padding: 8px 12px; font: inherit;
+  border: 1px solid var(--border, #dce3de); border-radius: calc(var(--radius, 12px) - 4px);
+  background: var(--surface, #fff); color: var(--text, #16211a);
+}
+.ov-search:focus-visible { outline: 2px solid var(--primary, #1e5631); outline-offset: 1px; }
+.ov-table-scroll { overflow-x: auto; margin-top: 12px; -webkit-overflow-scrolling: touch; }
+.ov-table { width: 100%; min-width: 680px; border-collapse: collapse; font-size: 0.925rem; }
+.ov-table th, .ov-table td { padding: 9px 12px; border-bottom: 1px solid var(--border, #dce3de); text-align: left; }
+.ov-table .is-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ov-table tbody th { font-weight: 600; }
+.ov-table tbody tr:hover { background: var(--surface-soft, #eef3ef); }
+.ov-table thead th { position: sticky; top: 0; background: var(--surface, #fff); }
+.ov-table thead button {
+  all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em;
+  color: var(--sv-muted);
+}
+.ov-table thead button:hover, .ov-table th[aria-sort="ascending"] button, .ov-table th[aria-sort="descending"] button {
+  color: var(--text, #16211a);
+}
+.ov-table thead button:focus-visible { outline: 2px solid var(--primary, #1e5631); outline-offset: 2px; border-radius: 4px; }
+.ov-sort { font-size: 0.7rem; opacity: 0.7; }
+.ov-empty { text-align: center !important; color: var(--sv-muted); padding: 24px !important; }
+
+.ov-meter {
+  display: inline-block; width: 60px; height: 6px; margin-right: 8px; vertical-align: middle;
+  border-radius: 3px; background: var(--surface-soft, #eef3ef); overflow: hidden;
+}
+.ov-meter span { display: block; height: 100%; border-radius: 3px; background: var(--chart-vanzare); }
+
+/* ---------- Telefon ---------- */
+@media (max-width: 640px) {
+  .sv h2, .ov h2 { font-size: 1.3rem; }
+  .sv-actions, .sv-actions .btn { width: 100%; }
+  .sv-grid { grid-template-columns: 1fr; }
+  .ov-search { min-width: 0; width: 100%; }
+  .ov-kpi-value { font-size: 1.3rem; }
+}
