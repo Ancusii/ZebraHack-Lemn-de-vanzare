@@ -1,257 +1,202 @@
 /* =====================================================================
-   charts.css — Omul 4 (Salvate & Compară + Statistici)
-   Folosește variabilele din style.css (Omul 1). Fiecare var() are o valoare
-   de rezervă, ca pagina să arate bine și dacă style.css nu e gata încă.
-   Clase proprii: .sv-* (salvate), .ov-* (statistici), .fav-btn (steluța).
+   charts.css — Omul 4 (Salvate & Comparație + Statistici)
+   Se bazează pe style.css (Omul 1): variabile, .card, .btn, .badge-*, .price.
+   Clase proprii: .sv-* (salvate), .ov-* (statistici), .cmp-bar, .fav-btn
    ===================================================================== */
 
 :root {
-  /* culorile graficului (verificate pentru daltonism, contrast ≥ 3:1 pe alb) */
-  --chart-disponibil: #2f7d4a;
-  --chart-vanzare: #d97706;
+  /* grafic: aceeași nuanță de verde, deschis = disponibil, închis = scos la vânzare
+     (verificate pentru daltonism și contrast pe --surface) */
+  --chart-disponibil: #7fb396;
+  --chart-vanzare: #1a5e46;
+  --sv-soft: color-mix(in srgb, var(--bg, #E3DCD2) 45%, var(--surface, #F6F2EC));
 }
 
-/* style.css (Omul 1) folosește --muted; păstrăm și varianta veche ca rezervă */
-.sv, .ov, .fav-btn { --sv-muted: var(--muted, var(--text-muted, #5a6b60)); }
-
-.sr-only {
-  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+/* titlurile paginilor: același serif ca pagina de start */
+.sv h2, .ov h2 {
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 600;
+  font-size: clamp(1.5rem, 3.4vw, 2rem);
+  color: var(--primary);
+  margin-bottom: var(--space-1);
 }
+.sv-sub, .ov-sub, .ov-card-sub { margin: 0; color: var(--muted); }
 
-/* ---------- Steluța „Salvează” (o folosesc și Omul 2 și Omul 3) ---------- */
+/* ---------- Steluța „Salvează” (pentru cardurile Omului 2) ---------- */
 .fav-btn {
   display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 12px;
-  border: 1px solid var(--border, #dce3de);
-  border-radius: 999px;
-  background: var(--surface, #fff);
-  color: var(--text, #16211a);
-  font: inherit; font-size: 0.875rem; font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  min-height: 36px; padding: 0 var(--space-3);
+  border: 1px solid rgb(0 0 0 / 0.2); border-radius: 999px;
+  background: transparent; color: var(--text);
+  font-size: 0.875rem; font-weight: 600; cursor: pointer;
 }
-.fav-btn span[aria-hidden] { font-size: 1.05rem; line-height: 1; color: var(--accent, #d97706); }
-.fav-btn:hover { border-color: var(--accent, #d97706); }
-.fav-btn.is-fav {
-  background: color-mix(in srgb, var(--accent, #d97706) 12%, var(--surface, #fff));
-  border-color: var(--accent, #d97706);
-}
-.fav-btn:focus-visible { outline: 2px solid var(--primary, #1e5631); outline-offset: 2px; }
-
-/* ---------- Titluri comune ---------- */
-/* titluri în același stil ca pagina de start (Fraunces) */
-.sv h2, .ov h2 {
-  margin: 0 0 4px; font-family: "Fraunces", Georgia, serif; font-weight: 600;
-  font-size: clamp(1.5rem, 3.2vw, 2rem); line-height: 1.2; color: var(--primary, #1e5631);
-}
-.sv h3, .ov h3 { margin: 0; font-size: 1.05rem; }
-.sv-card-title, .ov-kpi-value, .sv-compare-card h3 { font-family: "Fraunces", Georgia, serif; font-weight: 600; }
-.sv-sub, .ov-sub, .ov-card-sub { margin: 0; color: var(--sv-muted); }
-
-/* Rezervă pentru .card, dacă style.css nu o definește încă */
-.sv .card, .ov .card {
-  background: var(--surface, #fff);
-  border: 1px solid var(--border, #dce3de);
-  border-radius: var(--radius, 12px);
-  box-shadow: var(--shadow, 0 2px 12px rgba(0, 0, 0, 0.05));
-}
+.fav-btn span[aria-hidden] { color: var(--accent); font-size: 1.05rem; line-height: 1; }
+.fav-btn.is-fav { background: color-mix(in oklch, var(--accent) 18%, var(--surface)); border-color: var(--accent); }
 
 /* =====================================================================
-   SALVATE & COMPARĂ
+   SALVATE & COMPARAȚIE
    ===================================================================== */
-.sv { display: flex; flex-direction: column; gap: 20px; padding: 8px 0 32px; }
-
-.sv-head {
-  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px;
-}
+.sv { display: grid; gap: var(--space-5); }
+.sv-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-4); }
 .sv-count {
-  display: inline-block; min-width: 1.8em; padding: 1px 8px; margin-left: 4px;
-  border-radius: 999px; background: var(--primary, #1e5631); color: #fff;
-  font-size: 0.85rem; text-align: center; vertical-align: middle;
+  display: inline-grid; place-items: center; min-width: 1.7em; height: 1.7em; padding: 0 6px;
+  border-radius: 999px; background: var(--primary); color: var(--on-primary);
+  font: 700 0.9rem var(--font); vertical-align: middle;
 }
-.sv-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.sv-danger:hover { color: #b42318; border-color: #b42318; }
+.sv-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.sv-danger:hover { color: var(--c-alerta); border-color: var(--c-alerta); }
 
 .sv-msg:empty { display: none; }
-.sv-msg {
-  padding: 10px 14px; border-radius: var(--radius, 12px);
-  background: var(--surface-soft, #eef3ef); color: var(--text, #16211a); font-size: 0.925rem;
-}
-.sv-msg--ok { background: color-mix(in srgb, var(--primary, #1e5631) 12%, #fff); }
-.sv-msg--error { background: #fdecea; color: #8a1c12; }
+.sv-msg { padding: var(--space-2) var(--space-4); border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); font-weight: 600; }
+.sv-msg--ok { background: color-mix(in oklch, var(--c-picior) 18%, var(--surface)); }
+.sv-msg--error { background: color-mix(in oklch, var(--c-alerta) 12%, var(--surface)); color: color-mix(in oklch, var(--c-alerta) 70%, black); }
 
 /* carduri */
-.sv-grid {
-  display: grid; gap: 16px;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-}
-.sv-card {
-  display: flex; flex-direction: column; gap: 10px; padding: 16px;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-.sv-card.is-selected {
-  border-color: var(--primary, #1e5631);
-  box-shadow: 0 0 0 2px var(--primary, #1e5631);
-}
-.sv-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sv-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+.sv-card { display: flex; flex-direction: column; gap: var(--space-2); }
+.sv-card.is-selected { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary); }
+.sv-card-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .sv-pick {
-  display: inline-flex; align-items: center; gap: 8px;
-  font-size: 0.875rem; font-weight: 600; color: var(--sv-muted); cursor: pointer;
+  display: inline-flex; align-items: center; gap: var(--space-2); margin: 0;
+  min-height: 44px; color: var(--muted); cursor: pointer;
 }
-.sv-pick input { width: 18px; height: 18px; accent-color: var(--primary, #1e5631); cursor: pointer; }
-.sv-card-title { font-size: 1.1rem; line-height: 1.3; word-break: break-word; }
-.sv-card-loc { margin: -4px 0 0; color: var(--sv-muted); font-size: 0.9rem; }
+.sv-pick input { width: 20px; height: 20px; cursor: pointer; }
+.sv-pick.is-disabled { opacity: 0.55; }
+.sv-card-title { margin: 0; font-size: 1.125rem; }
+.sv-card-loc { margin: 0; color: var(--muted); font-size: 0.9375rem; }
+.sv-protected { align-self: flex-start; border: 0; cursor: pointer; }
+.sv-loading { margin: 0; padding: var(--space-3); color: var(--muted); font-style: italic; }
 
 .sv-facts {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 0;
-  padding: 12px; border-radius: calc(var(--radius, 12px) - 4px);
-  background: var(--surface-soft, #eef3ef);
+  display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2) var(--space-3);
+  margin: var(--space-1) 0; padding: var(--space-3);
+  border-radius: var(--radius-in); background: var(--sv-soft);
 }
-.sv-facts div { min-width: 0; }
 .sv-facts-wide { grid-column: 1 / -1; }
-.sv-facts dt { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--sv-muted); }
-.sv-facts dd { margin: 2px 0 0; font-weight: 500; overflow-wrap: anywhere; }
-.sv-strong { font-weight: 700 !important; color: var(--primary, #1e5631); }
+.sv-facts dt { font-size: 0.8125rem; color: var(--muted); }
+.sv-facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sv-unknown { font-style: italic; font-weight: 400 !important; color: var(--muted); }
 
-.sv-card-actions { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: 4px; }
-.sv-link-danger {
-  background: none; border: 0; padding: 6px 4px; font: inherit; font-size: 0.9rem;
-  color: var(--sv-muted); cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
+.sv-card-actions { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: var(--space-2); }
+.sv-link-danger, .sv-link {
+  min-height: 44px; padding: 0 var(--space-2); border: 0; background: none; cursor: pointer;
+  color: var(--muted); text-decoration: underline; text-underline-offset: 3px; font-size: 0.9375rem;
 }
-.sv-link-danger:hover { color: #b42318; }
+.sv-link-danger:hover { color: var(--c-alerta); }
+.sv-link:hover { color: var(--primary); }
 
-/* etichete mod vânzare */
-.sv-badge {
-  display: inline-block; padding: 2px 10px; border-radius: 999px;
-  font-size: 0.78rem; font-weight: 600;
-  background: var(--surface-soft, #eef3ef); color: var(--text, #16211a);
-}
-.sv-badge--fasonat { background: color-mix(in oklch, var(--c-fasonat, #cc8b65) 32%, var(--surface, #fff)); color: #3b1e0e; }
-.sv-badge--picior { background: color-mix(in oklch, var(--c-picior, #2f7d4a) 28%, var(--surface, #fff)); color: #14361d; }
-
-/* specie necunoscută & zonă protejată */
-.sv-unknown { font-style: italic; color: var(--sv-muted) !important; font-weight: 400 !important; }
-.sv-protected {
-  align-self: flex-start; padding: 3px 10px; border-radius: 999px; cursor: pointer;
-  border: 1px solid #e7b45a; background: #fff6e5; color: #7a4a00;
-  font: inherit; font-size: 0.8rem; font-weight: 700;
-}
-.sv-protected:hover { background: #ffecc7; }
-.sv-protected-text { color: #7a4a00; font-weight: 600; }
-
-/* gol */
-.sv-empty { text-align: center; padding: 48px 24px; }
-.sv-empty-icon { font-size: 2.5rem; color: var(--accent, #d97706); line-height: 1; margin-bottom: 8px; }
-.sv-empty p { max-width: 460px; margin: 8px auto 20px; color: var(--sv-muted); }
+.sv-empty { display: grid; justify-items: center; gap: var(--space-2); }
+.sv-empty h3 { margin: 0; color: var(--text); }
+.sv-empty p { max-width: 44ch; margin: 0 0 var(--space-2); }
+.sv-empty-icon { font-size: 2.5rem; line-height: 1; color: var(--accent); }
 
 /* comparație */
+.sv-compare { scroll-margin-top: 72px; }
+.sv-compare-h { margin: 0; }
 .sv-compare-hint {
-  margin: 0; padding: 16px; text-align: center;
-  border: 1px dashed var(--border, #dce3de); border-radius: var(--radius, 12px);
-  color: var(--sv-muted);
+  margin: var(--space-2) 0 0; padding: var(--space-4); text-align: center; color: var(--muted);
+  border: 1px dashed rgb(0 0 0 / 0.2); border-radius: var(--radius);
 }
-.sv-compare-card { padding: 16px; }
-.sv-compare-card h3 { margin-bottom: 12px; }
-.sv-table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.sv-table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 0.925rem; }
-.sv-table th, .sv-table td {
-  padding: 10px 12px; text-align: left; vertical-align: top;
-  border-bottom: 1px solid var(--border, #dce3de);
+.sv-compare-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
+.sv-table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-inline: calc(-1 * var(--pad)); padding-inline: var(--pad); }
+.sv-table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 0.9375rem; }
+.sv-table th, .sv-table td { padding: var(--space-3); text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+.sv-table thead th { vertical-align: bottom; font-size: 1rem; }
+.sv-table tbody th { width: 150px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+.sv-table .is-best { background: color-mix(in oklch, var(--c-picior) 14%, transparent); }
+.sv-nr {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 4px;
+  border-radius: 50%; background: var(--primary); color: var(--on-primary); font-size: 0.75rem;
 }
-.sv-table thead th { font-size: 1rem; vertical-align: bottom; }
-.sv-table tbody th {
-  width: 160px; font-weight: 600; color: var(--sv-muted); white-space: nowrap;
-}
-.sv-table .is-best { background: color-mix(in srgb, var(--primary, #1e5631) 7%, transparent); }
-.sv-table .sv-row-price td { font-size: 1.05rem; }
-.sv-table .sv-row-price td.is-best strong { color: var(--primary, #1e5631); }
 .sv-best-tag {
-  display: block; width: fit-content; margin-top: 6px; padding: 2px 8px; border-radius: 999px;
-  background: var(--primary, #1e5631); color: #fff; font-size: 0.75rem; font-weight: 600;
+  display: block; width: fit-content; margin-top: var(--space-1); padding: 2px 8px; border-radius: 999px;
+  background: var(--primary); color: var(--on-primary); font-size: 0.75rem;
 }
-.sv-diff { display: block; margin-top: 2px; font-size: 0.8rem; color: var(--sv-muted); }
+.sv-th-actions { display: flex; flex-wrap: wrap; margin-left: -8px; font-weight: 400; }
+.sv-th-actions .sv-link { min-height: 36px; font-size: 0.8125rem; }
+.sv-row-price td { font-size: 1.0625rem; }
+.sv-diff { display: block; margin-top: 2px; font-size: 0.8125rem; font-weight: 400; color: var(--muted); }
+
+/* ---------- Bara „Compară” (deasupra tabbar-ului pe telefon) ---------- */
+.cmp-bar {
+  position: fixed; z-index: var(--z-tabs, 1100);
+  left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--tabbar-h, 60px) + env(safe-area-inset-bottom) + var(--space-2));
+  width: min(560px, calc(100% - 2 * var(--space-3)));
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  background: var(--primary); color: var(--on-primary);
+  border-radius: var(--radius); box-shadow: 0 8px 24px rgb(16 12 13 / 0.25);
+}
+@media (min-width: 768px) { .cmp-bar { bottom: var(--space-4); } }
+.cmp-bar-slots { display: flex; gap: 4px; }
+.cmp-slot {
+  display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  border: 1.5px dashed rgb(246 242 236 / 0.5); font-size: 0.75rem; font-weight: 700; color: rgb(246 242 236 / 0.6);
+}
+.cmp-slot.is-on { border: 0; background: var(--accent); color: var(--text); }
+.cmp-bar-text { flex: 1; margin: 0; font-size: 0.9375rem; line-height: 1.25; }
+.cmp-bar .btn-primary { background: var(--accent); color: var(--text); }
+.cmp-bar .btn-primary:hover { background: color-mix(in oklch, var(--accent) 85%, white); }
+.cmp-bar-clear {
+  width: 44px; height: 44px; border: 0; border-radius: var(--radius-in);
+  background: none; color: var(--on-primary); font-size: 1.1rem; cursor: pointer;
+}
+.cmp-bar-clear:hover { background: rgb(255 255 255 / 0.1); }
+html.sheet-open .cmp-bar { display: none; } /* ascunsă cât e deschisă fișa Omului 3 */
+/* loc liber jos, ca bara să nu acopere ultimul card */
+body:has(.cmp-bar:not([hidden])) .view { padding-bottom: 96px; }
 
 /* =====================================================================
    STATISTICI
    ===================================================================== */
-.ov { display: flex; flex-direction: column; gap: 20px; padding: 8px 0 32px; }
-.ov-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
-.ov-small { padding: 6px 12px; font-size: 0.85rem; }
+.ov { display: grid; gap: var(--space-5); }
+.ov-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-4); }
+.ov-small { min-height: 36px; font-size: 0.875rem; }
 
-.ov-loading {
-  display: flex; align-items: center; justify-content: center; gap: 12px;
-  min-height: 160px; color: var(--sv-muted);
-}
+.ov-loading { display: flex; align-items: center; justify-content: center; gap: var(--space-3); min-height: 200px; color: var(--muted); font-weight: 600; }
 .ov-spinner {
   width: 22px; height: 22px; border-radius: 50%;
-  border: 3px solid var(--border, #dce3de); border-top-color: var(--primary, #1e5631);
+  border: 3px solid rgb(0 0 0 / 0.12); border-top-color: var(--primary);
   animation: ov-spin 0.8s linear infinite;
 }
 @keyframes ov-spin { to { transform: rotate(360deg); } }
+.ov-warn { margin: 0; padding: var(--space-2) var(--space-4); border-radius: var(--radius); background: color-mix(in oklch, var(--accent) 18%, var(--surface)); color: var(--chip-text); }
+.ov-error { text-align: center; padding: var(--space-6) var(--space-4); }
+.ov-error p { color: var(--muted); }
 
-.ov-warn {
-  margin: 0; padding: 10px 14px; border-radius: var(--radius, 12px);
-  background: #fff6e5; color: #7a4a00; font-size: 0.9rem;
-}
-.ov-error { padding: 24px; text-align: center; }
-.ov-error p { color: var(--sv-muted); }
+.ov-kpis { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.ov-kpi { display: grid; gap: 2px; }
+.ov-kpi-label { font-size: 0.875rem; color: var(--muted); font-weight: 600; }
+.ov-kpi-value { font-family: "Fraunces", Georgia, serif; font-weight: 600; font-size: 1.6rem; line-height: 1.2; color: var(--primary); font-variant-numeric: tabular-nums; }
+.ov-kpi-hint { font-size: 0.875rem; color: var(--muted); }
 
-/* cifre mari */
-.ov-kpis { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
-.ov-kpi { display: flex; flex-direction: column; gap: 4px; padding: 16px; }
-.ov-kpi-label { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--sv-muted); }
-.ov-kpi-value { font-size: 1.55rem; line-height: 1.2; color: var(--text, #16211a); font-variant-numeric: tabular-nums; }
-.ov-kpi-hint { font-size: 0.85rem; color: var(--sv-muted); }
+.ov-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-1); }
+.ov-card-head h3 { margin: 0; }
+.ov-chart-wrap { position: relative; width: 100%; margin-top: var(--space-3); }
+.ov-chart-error { margin: var(--space-3) 0 0; padding: var(--space-4); text-align: center; border-radius: var(--radius-in); background: var(--sv-soft); color: var(--muted); }
 
-/* grafic */
-.ov-chart-card, .ov-table-card { padding: 16px; }
-.ov-card-head {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px;
-}
-.ov-chart-wrap { position: relative; width: 100%; margin-top: 12px; }
-.ov-chart-error {
-  margin: 12px 0 0; padding: 16px; text-align: center; border-radius: var(--radius, 12px);
-  background: var(--surface-soft, #eef3ef); color: var(--sv-muted);
-}
-
-/* tabel */
-.ov-search {
-  min-width: 220px; padding: 8px 12px; font: inherit;
-  border: 1px solid var(--border, #dce3de); border-radius: calc(var(--radius, 12px) - 4px);
-  background: var(--surface, #fff); color: var(--text, #16211a);
-}
-.ov-search:focus-visible { outline: 2px solid var(--primary, #1e5631); outline-offset: 1px; }
-.ov-table-scroll { overflow-x: auto; margin-top: 12px; -webkit-overflow-scrolling: touch; }
-.ov-table { width: 100%; min-width: 680px; border-collapse: collapse; font-size: 0.925rem; }
-.ov-table th, .ov-table td { padding: 9px 12px; border-bottom: 1px solid var(--border, #dce3de); text-align: left; }
+.ov-search { width: auto; min-width: 220px; }
+.ov-table-scroll { overflow-x: auto; margin-top: var(--space-3); -webkit-overflow-scrolling: touch; }
+.ov-table { width: 100%; min-width: 680px; border-collapse: collapse; font-size: 0.9375rem; }
+.ov-table th, .ov-table td { padding: 10px var(--space-3); border-bottom: 1px solid var(--border); text-align: left; }
 .ov-table .is-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ov-table tbody th { font-weight: 600; }
-.ov-table tbody tr:hover { background: var(--surface-soft, #eef3ef); }
-.ov-table thead th { position: sticky; top: 0; background: var(--surface, #fff); }
+.ov-table tbody tr:hover { background: var(--sv-soft); }
 .ov-table thead button {
-  all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-  font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em;
-  color: var(--sv-muted);
+  all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 32px;
+  font-size: 0.8125rem; font-weight: 700; color: var(--muted);
 }
-.ov-table thead button:hover, .ov-table th[aria-sort="ascending"] button, .ov-table th[aria-sort="descending"] button {
-  color: var(--text, #16211a);
-}
-.ov-table thead button:focus-visible { outline: 2px solid var(--primary, #1e5631); outline-offset: 2px; border-radius: 4px; }
+.ov-table thead button:hover, .ov-table th[aria-sort="ascending"] button, .ov-table th[aria-sort="descending"] button { color: var(--text); }
+.ov-table thead button:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
 .ov-sort { font-size: 0.7rem; opacity: 0.7; }
-.ov-empty { text-align: center !important; color: var(--sv-muted); padding: 24px !important; }
+.ov-empty { text-align: center !important; color: var(--muted); padding: var(--space-5) !important; }
+.ov-meter { display: inline-block; width: 56px; height: 6px; margin-right: var(--space-2); vertical-align: middle; border-radius: 3px; background: var(--chart-disponibil); overflow: hidden; }
+.ov-meter span { display: block; height: 100%; background: var(--chart-vanzare); }
 
-.ov-meter {
-  display: inline-block; width: 60px; height: 6px; margin-right: 8px; vertical-align: middle;
-  border-radius: 3px; background: var(--surface-soft, #eef3ef); overflow: hidden;
-}
-.ov-meter span { display: block; height: 100%; border-radius: 3px; background: var(--chart-vanzare); }
-
-/* ---------- Telefon ---------- */
 @media (max-width: 640px) {
-  .sv h2, .ov h2 { font-size: 1.3rem; }
   .sv-actions, .sv-actions .btn { width: 100%; }
   .sv-grid { grid-template-columns: 1fr; }
   .ov-search { min-width: 0; width: 100%; }
-  .ov-kpi-value { font-size: 1.3rem; }
+  .cmp-bar-text { font-size: 0.875rem; }
 }

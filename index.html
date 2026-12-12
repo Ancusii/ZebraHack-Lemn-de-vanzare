@@ -4,11 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Catalogul Romsilva 2026</title>
+  <!-- Site-ul are un singur aspect, deschis: cerem browserului și extensiei Dark Reader să nu-l întunece -->
+  <meta name="color-scheme" content="only light">
+  <meta name="darkreader-lock">
 
   <!-- Fonturi -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
 
   <!-- CSS de bază + CSS Intro -->
   <link rel="stylesheet" href="style.css">
@@ -21,6 +24,10 @@
   <link rel="stylesheet" href="modal.css">
   <link rel="stylesheet" href="filters.css">
 
+  <!-- Colegii își vor adăuga aici fișierele lor CSS (ex. filters.css, modal.css, charts.css) -->
+   <link rel="stylesheet" href="charts.css">
+  <!-- Stilul A2 „hartă silvică”: se încarcă ultimul. Scoate linia ca să revii la aspectul vechi. -->
+  <link rel="stylesheet" href="tema-a2.css">
 </head>
 <body>
 
@@ -78,7 +85,7 @@
             Explorează harta loturilor
           </button>
           <button type="button" class="btn btn-forest-ghost" onclick="switchView('view-stats')">
-            Volumul pe județe →
+            Volumul pe județe
           </button>
         </div>
       </div>
@@ -137,7 +144,7 @@
                   Filtrează instant după direcție silvică, specie sau buget și vezi poziția fiecărui lot de lemn din România.
                 </p>
                 <button type="button" class="btn btn-forest-accent" onclick="switchView('view-catalog')">
-                  Deschide harta interactivă →
+                  Deschide harta interactivă
                 </button>
               </div>
             </div>
@@ -250,5 +257,8 @@
   <script src="intro.js"></script>
   <script src="map-and-modal.js"></script>
   <script type="module" src="catalog-index.js"></script>
+  <!-- Colegii își vor adăuga aici scripturile lor (catalog-list.js, map-and-modal.js, saved-and-stats.js) -->
+   <script src="saved-and-stats.js"></script> 
+
 </body>
 </html>

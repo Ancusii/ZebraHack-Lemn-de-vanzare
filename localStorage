@@ -1,0 +1,2 @@
+localStorage.setItem('zebrahack.favorite.v1', JSON.stringify(favs));        // salvare
+const favs = JSON.parse(localStorage.getItem('zebrahack.favorite.v1') || '[]'); // citire la pornire
