@@ -174,7 +174,7 @@
           </p>
           <label class="map-legend-switch">
             <input type="checkbox" data-act="heat">
-            <span>Unde e mult lemn</span>
+            <span>Cantitatea de lemn</span>
           </label>
           <span class="map-heat-bar" aria-hidden="true"></span>
           <button type="button" class="map-legend-link" data-act="missing" hidden></button>
