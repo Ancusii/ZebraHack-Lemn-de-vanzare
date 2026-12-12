@@ -155,10 +155,6 @@
           <span>Legendă<span class="map-legend-more"> și filtre</span></span>
         </button>
         <div class="map-legend-body" id="map-legend-body">
-          <label class="map-legend-label" for="map-judet">Județ</label>
-          <select id="map-judet" class="map-judet" data-act="judet">
-            <option value="">Toate județele</option>
-          </select>
           <p class="map-legend-label">Tip de vânzare</p>
           <label class="map-legend-row">
             <input type="checkbox" data-tip="fasonat" checked>
@@ -216,12 +212,6 @@
 
     root.querySelectorAll('.map-legend-row input').forEach(box => {
       box.addEventListener('change', onTipChange);
-    });
-    root.querySelector('[data-act="judet"]').addEventListener('change', e => {
-      const next = { ...state.filters };
-      if (e.target.value) next.judet = e.target.value;
-      else delete next.judet;
-      callApplyFilters(next);
     });
     els.heat.addEventListener('change', () => setHeat(els.heat.checked));
     els.missing.addEventListener('click', () => {
@@ -613,9 +603,6 @@
     root.querySelectorAll('.map-legend-row input').forEach(box => {
       box.checked = !filters.tip_vanzare || filters.tip_vanzare === box.dataset.tip;
     });
-    const sel = root.querySelector('[data-act="judet"]');
-    const j = Array.isArray(filters.judet) ? filters.judet[0] : filters.judet;
-    sel.value = j && [...sel.options].some(o => o.value === j) ? j : '';
   }
 
   let missingTimer;
@@ -662,6 +649,7 @@
       if (j) counts.set(j, (counts.get(j) || 0) + 1);
     });
     const sel = root.querySelector('[data-act="judet"]');
+    if (!sel) return; // județul se alege doar din filtrele din stânga
     const opts = [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0], 'ro'));
     sel.innerHTML = '<option value="">Toate județele</option>' +
       opts.map(([j, n]) => `<option value="${esc(j)}">${esc(j)} (${fmt(n)})</option>`).join('');
