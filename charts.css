@@ -198,6 +198,19 @@ body:has(.cmp-bar:not([hidden])) .view { padding-bottom: 96px; }
 .ov-empty { text-align: center !important; color: var(--muted); padding: var(--space-5) !important; }
 .ov-meter { display: inline-block; width: 56px; height: 6px; margin-right: var(--space-2); vertical-align: middle; border-radius: 3px; background: var(--chart-disponibil); overflow: hidden; }
 .ov-meter span { display: block; height: 100%; background: var(--chart-vanzare); }
+.ov-meter.is-over span { background: var(--c-alerta); }
+.ov-over { padding: 0 6px; font-size: 0.75rem; vertical-align: middle; border: 0; cursor: pointer; }
+.ov-over:hover { text-decoration: underline; }
+.ov-why td { padding: 0 var(--space-3) var(--space-4) !important; background: transparent !important; }
+.ov-why-box {
+  padding: var(--space-3) var(--space-4); border-radius: var(--radius-in);
+  background: color-mix(in oklch, var(--c-alerta) 7%, var(--surface)); border: 1px solid color-mix(in oklch, var(--c-alerta) 25%, transparent);
+  font-size: 0.9375rem; white-space: normal;
+}
+.ov-why-title { margin: 0 0 var(--space-2); font-weight: 700; }
+.ov-why-box > ul { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-2); }
+.ov-why-lots { margin: var(--space-1) 0 0; padding-left: var(--space-4); }
+.ov-why-lots .sv-link { min-height: 28px; font-size: 0.8125rem; }
 
 @media (max-width: 640px) {
   .sv-actions, .sv-actions .btn { width: 100%; }

@@ -26,6 +26,8 @@
       // se încearcă pe rând până vine ceva pe direcții
       grupari: ['directie', 'directie_silvica', 'directia', 'ds'],
       disponibil: '/romsilva/disponibil',
+      geo: '/partizi/geo',   // are `sursa` pe fiecare partidă -> putem separa Romsilva de ASFOR
+      lista: '/partizi',
       partida: (id) => '/partizi/' + encodeURIComponent(id),
     },
   };
@@ -683,7 +685,7 @@
   }
 
   /* ---------- 8. PAGINA „STATISTICI” ---------- */
-  const ov = { raw: null, root: null, loading: false, loaded: false, rows: [], warnings: [], showAll: false, sort: { key: 'disponibil', dir: -1 }, query: '', chart: null };
+  const ov = { open: new Set(), raw: null, root: null, loading: false, loaded: false, rows: [], warnings: [], showAll: false, sort: { key: 'disponibil', dir: -1 }, query: '', chart: null };
 
   const dirKey = (name) =>
     String(name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -795,11 +797,66 @@
     }
   }
 
+  // Catalogul conține două surse (api-docs): id „RS26-…” = catalogul Romsilva 2026,
+  // id „APV-…” = ASFOR. Doar RS26 se compară corect cu disponibilul Romsilva.
+  function sourceOf(props, id) {
+    if (/^RS26/i.test(id)) return 'rs';
+    if (/^APV/i.test(id)) return 'alt';
+    const sv = props.sursa;
+    const code = String(sv && typeof sv === 'object' ? sv.cod || sv.eticheta || '' : sv || '').toLowerCase();
+    if (code.includes('romsilva')) return 'rs';
+    if (code) return 'alt';
+    return null;
+  }
+
+  function catalogFromGeo(geo) {
+    const feats = (geo && (geo.features || (geo.date && geo.date.features))) || [];
+    const map = new Map();
+    const seen = new Set();
+    let known = 0, rsTotal = 0, dupTotal = 0;
+    for (const f of feats) {
+      const pr = f.properties || f;
+      const id = String(pr.id ?? f.id ?? '');
+      const src = sourceOf(pr, id);
+      if (src) known++;
+      const name = textOf(pr.directie);
+      if (!name) continue;
+      const k = dirKey(name);
+      if (!map.has(k)) map.set(k, { directie: name, nrPartizi: 0, vanzare: 0, pv: 0, vp: 0, nrAlt: 0, altVol: 0,
+        cPicior: 0, cFas: 0, lots: [], dupNr: 0, dupVol: 0, dupLots: [] });
+      const r = map.get(k);
+      const vol = num(pr.volum_mc ?? pr.volum) || 0;
+      const pret = num(pr.pret_lei_mc);
+      if (src === 'alt') { r.nrAlt++; r.altVol += vol; continue; }
+      rsTotal++;
+      const lot = { id, cod: textOf(pr.cod), ocol: textOf(pr.ocol), vol, tip: modLabel(pr.tip_vanzare), pret };
+      // aceeași partidă scoasă din nou la licitație: același cod în același ocol
+      const key = lot.cod ? `${k}|${dirKey(lot.ocol)}|${lot.cod}` : null;
+      if (key && seen.has(key)) { dupTotal++; r.dupNr++; r.dupVol += vol; r.dupLots.push(lot); continue; }
+      if (key) seen.add(key);
+      r.lots.push(lot);
+    }
+    // Dacă „duplicatele” sunt foarte multe, codul nu e unic pe ocol -> nu le scoatem (ar fi greșit).
+    const dedupe = rsTotal > 0 && dupTotal / rsTotal < 0.25;
+    const rows = [...map.values()].map((r) => {
+      const lots = dedupe ? r.lots : r.lots.concat(r.dupLots);
+      let nr = 0, vanzare = 0, pv = 0, vp = 0, cPicior = 0, cFas = 0;
+      for (const l of lots) {
+        nr++; vanzare += l.vol;
+        if (l.tip === 'Pe picior') cPicior += l.vol; else if (l.tip === 'Fasonat') cFas += l.vol;
+        if (l.pret != null && l.vol > 0) { pv += l.pret * l.vol; vp += l.vol; }
+      }
+      return { directie: r.directie, nrPartizi: nr, vanzare, pretM3: vp > 0 ? pv / vp : null, nrAlt: r.nrAlt, altVol: r.altVol,
+        cPicior, cFas, lots, dupNr: dedupe ? r.dupNr : 0, dupVol: dedupe ? r.dupVol : 0 };
+    });
+    return { rows, count: feats.length, sourcesKnown: known > 0, dupRemoved: dedupe ? dupTotal : 0 };
+  }
+
   function mergeRows(stats, disp) {
     const byKey = new Map();
     const rows = [];
     const add = (a, b) => (b == null ? a : (a || 0) + b);
-    const blank = (name) => ({ directie: name, nrPartizi: null, vanzare: null, disponibil: null, pretM3: null, pePicior: null, fasonat: null });
+    const blank = (name) => ({ directie: name, nrPartizi: null, vanzare: null, disponibil: null, pretM3: null, pePicior: null, fasonat: null, nrAlt: null, altVol: null });
     // 1. disponibil Romsilva: are nume frumos (cu diacritice) + cheie
     for (const d of disp) {
       let r = byKey.get(dirKey(d.directie)) || (d.cheie && byKey.get(dirKey(d.cheie)));
@@ -816,12 +873,16 @@
       if (!r) { r = blank(s.directie); rows.push(r); byKey.set(dirKey(s.directie), r); }
       r.nrPartizi = add(r.nrPartizi, s.nrPartizi);
       r.vanzare = add(r.vanzare, s.vanzare);
+      r.nrAlt = add(r.nrAlt, s.nrAlt);
+      for (const k of ['cPicior', 'cFas', 'lots', 'dupNr', 'dupVol']) if (s[k] !== undefined) r[k] = s[k];
+      r.altVol = add(r.altVol, s.altVol);
       if (s.pretM3 != null) r.pretM3 = s.pretM3;
     }
-    return rows.map((r) => ({
-      ...r,
-      procent: r.vanzare != null && r.disponibil ? (r.vanzare / r.disponibil) * 100 : null,
-    }));
+    return rows.map((r) => {
+      // catalogul s-a încărcat, dar direcția nu are nicio partidă -> 0, nu „lipsă date”
+      if (stats.length && r.nrPartizi == null) { r.nrPartizi = 0; r.vanzare = 0; r.faraPartizi = true; }
+      return { ...r, procent: r.vanzare != null && r.disponibil ? (r.vanzare / r.disponibil) * 100 : null };
+    });
   }
 
   function totals(rows) {
@@ -834,7 +895,7 @@
     const pret = wp.length
       ? wVol > 0 ? wp.reduce((a, r) => a + r.pretM3 * (r.vanzare || 0), 0) / wVol : wp.reduce((a, r) => a + r.pretM3, 0) / wp.length
       : null;
-    return { nrPartizi: sum('nrPartizi'), vanzare: sum('vanzare'), disponibil: sum('disponibil'), pretM3: pret };
+    return { nrPartizi: sum('nrPartizi'), vanzare: sum('vanzare'), disponibil: sum('disponibil'), pretM3: pret, nrAlt: sum('nrAlt'), altVol: sum('altVol') };
   }
 
   async function loadOverview(force) {
@@ -853,7 +914,26 @@
       }
       return { raw: last, rows: [], grupare: null };
     };
-    const [st, di] = await Promise.allSettled([loadStats(), callApi(CFG.endpoints.disponibil)]);
+    // 1) din /partizi/geo, cu sursele separate; 2) rezervă: /partizi/statistici (amestecă sursele)
+    const loadCatalog = async () => {
+      try {
+        const geo = await callApi(CFG.endpoints.geo);
+        const c = catalogFromGeo(geo);
+        if (c.rows.length && c.sourcesKnown) {
+          let fara = null; // partizi fără coordonate (nu sunt în /partizi/geo)
+          try {
+            const l = await callApi(CFG.endpoints.lista, { limita: 1 });
+            const total = num(l && l.pagina && l.pagina.total);
+            if (total != null && total > c.count) fara = total - c.count;
+          } catch (e) { /* nu e grav */ }
+          return { raw: null, rows: c.rows, split: true, fara, dupRemoved: c.dupRemoved };
+        }
+      } catch (e) {
+        console.warn('[saved-and-stats] /partizi/geo a eșuat, folosesc /partizi/statistici', e);
+      }
+      return { ...(await loadStats()), split: false };
+    };
+    const [st, di] = await Promise.allSettled([loadCatalog(), callApi(CFG.endpoints.disponibil)]);
     ov.loading = false;
 
     const why = (r) => (r && r.message) || String(r);
@@ -877,6 +957,13 @@
           <button type="button" class="btn btn-primary" data-ov="reload">Încearcă din nou</button>
         </div>`;
       return;
+    }
+    ov.split = st.status === 'fulfilled' && st.value.split;
+    ov.fara = st.status === 'fulfilled' ? st.value.fara : null;
+    ov.dupRemoved = st.status === 'fulfilled' ? st.value.dupRemoved || 0 : 0;
+    ov.open = new Set();
+    if (st.status === 'fulfilled' && !st.value.split && stats.length) {
+      warnings.push({ text: 'Volumul din catalog include și partizile ASFOR (nu doar Romsilva), așa că în unele direcții poate depăși disponibilul.' });
     }
     ov.rows = mergeRows(stats, disp);
     ov.warnings = warnings;
@@ -917,8 +1004,8 @@
 
         <div class="ov-kpis">
           ${kpiHTML('Disponibil la Romsilva', fmtM3(t.disponibil), top ? `cel mai mult: ${esc(top.directie)}` : '')}
-          ${kpiHTML('Ajuns în catalog', fmtM3(t.vanzare), pct != null ? fmtPct(pct) + ' din disponibil' : '')}
-          ${kpiHTML('Partizi în catalog', fmtNr(t.nrPartizi))}
+          ${kpiHTML(ov.split ? 'În catalogul Romsilva' : 'Ajuns în catalog', fmtM3(t.vanzare), pct != null ? fmtPct(pct) + ' din disponibil' : '')}
+          ${kpiHTML(ov.split ? 'Partizi Romsilva' : 'Partizi în catalog', fmtNr(t.nrPartizi), t.altVol ? `+ ${fmtNr(t.nrAlt)} partizi ASFOR (${fmtM3(t.altVol)})` : '')}
           ${kpiHTML('Preț mediu de pornire', fmtLeiM3(t.pretM3), 'ponderat cu volumul')}
         </div>
 
@@ -927,7 +1014,9 @@
             <h3>Cât din lemnul disponibil a ajuns în catalog</h3>
             ${many ? `<button type="button" class="btn btn-secondary ov-small" data-ov="toggle-all">${ov.showAll ? `Doar primele ${CFG.topDirectii}` : `Toate cele ${ov.rows.length}`}</button>` : ''}
           </div>
-          <p class="ov-card-sub">Bara deschisă = tot lemnul disponibil la Romsilva. Bara închisă = partea scoasă deja la vânzare. În m³, ordonat după disponibil.</p>
+          <p class="ov-card-sub">Bara deschisă = tot lemnul disponibil la Romsilva în 2026. Bara închisă = partea scoasă deja la vânzare${ov.split ? ' în catalogul Romsilva (partizile ASFOR sunt numărate separat, în tabel)' : ''}. În m³, ordonat după disponibil.</p>
+          ${ov.fara ? `<p class="ov-card-sub">${fmtNr(ov.fara)} partizi fără coordonate nu sunt incluse.</p>` : ''}
+          ${ov.dupRemoved ? `<p class="ov-card-sub">${fmtNr(ov.dupRemoved)} partizi apăreau de mai multe ori (același cod în același ocol, scoase din nou la licitație) — le-am numărat o singură dată.</p>` : ''}
           <div class="ov-chart-wrap"><canvas id="ov-chart" role="img" aria-label="Grafic: volum disponibil și volum scos la vânzare pe direcții silvice. Aceleași date sunt în tabelul de mai jos."></canvas></div>
           <p class="ov-chart-error" hidden></p>
         </div>
@@ -947,9 +1036,10 @@
   const OV_COLS = [
     ['directie', 'Direcție silvică', (r) => esc(r.directie)],
     ['disponibil', 'Disponibil', (r) => fmtM3(r.disponibil)],
-    ['vanzare', 'În catalog', (r) => fmtM3(r.vanzare)],
+    ['vanzare', 'În catalog', (r) => (r.faraPartizi ? '<span class="muted">nicio partidă</span>' : fmtM3(r.vanzare))],
     ['procent', '% ajuns în catalog', (r) => r.procent == null ? '—'
-      : `<span class="ov-meter" aria-hidden="true"><span style="width:${Math.min(100, r.procent).toFixed(1)}%"></span></span>${fmtPct(r.procent)}`],
+      : `<span class="ov-meter ${r.procent > 100 ? 'is-over' : ''}" aria-hidden="true"><span style="width:${Math.min(100, r.procent).toFixed(1)}%"></span></span>${fmtPct(r.procent)}${r.procent > 100 ? ` <button type="button" class="badge badge-alerta ov-over" data-why="${esc(dirKey(r.directie))}" aria-expanded="${ov.open && ov.open.has(dirKey(r.directie))}">peste · de ce?</button>` : ''}`],
+    ['altVol', 'Alte surse (ASFOR)', (r) => (r.altVol ? `${fmtM3(r.altVol)} <span class="muted">· ${fmtNr(r.nrAlt)}</span>` : '—'), 'split'],
     ['nrPartizi', 'Partizi', (r) => fmtNr(r.nrPartizi)],
     ['pretM3', 'Preț mediu', (r) => fmtLeiM3(r.pretM3)],
   ];
@@ -957,6 +1047,7 @@
   function renderOvTable() {
     const table = $('.ov-table', ov.root);
     if (!table) return;
+    const COLS = OV_COLS.filter((c) => c[3] !== 'split' || ov.split);
     const { key, dir } = ov.sort;
     const q = dirKey(ov.query);
     const rows = ov.rows.filter((r) => !q || dirKey(r.directie).includes(q)).sort((a, b) => {
@@ -967,14 +1058,55 @@
       return (typeof x === 'string' ? x.localeCompare(y, 'ro') : x - y) * dir;
     });
     table.innerHTML = `
-      <thead><tr>${OV_COLS.map(([k, label]) => {
+      <thead><tr>${COLS.map(([k, label]) => {
         const active = k === key;
         return `<th scope="col" aria-sort="${active ? (dir === 1 ? 'ascending' : 'descending') : 'none'}" class="${k === 'directie' ? '' : 'is-num'}">
           <button type="button" data-sort="${k}">${label}<span class="ov-sort" aria-hidden="true">${active ? (dir === 1 ? '▲' : '▼') : '↕'}</span></button></th>`;
       }).join('')}</tr></thead>
       <tbody>${rows.length
-        ? rows.map((r) => `<tr>${OV_COLS.map(([k, , fn]) => k === 'directie' ? `<th scope="row">${fn(r)}</th>` : `<td class="is-num">${fn(r)}</td>`).join('')}</tr>`).join('')
-        : `<tr><td colspan="${OV_COLS.length}" class="ov-empty">Nicio direcție nu se potrivește cu „${esc(ov.query)}”.</td></tr>`}</tbody>`;
+        ? rows.map((r) => `<tr>${COLS.map(([k, , fn]) => k === 'directie' ? `<th scope="row">${fn(r)}</th>` : `<td class="is-num">${fn(r)}</td>`).join('')}</tr>` +
+            (ov.open && ov.open.has(dirKey(r.directie)) ? `<tr class="ov-why"><td colspan="${COLS.length}">${whyHTML(r)}</td></tr>` : '')).join('')
+        : `<tr><td colspan="${COLS.length}" class="ov-empty">Nicio direcție nu se potrivește cu „${esc(ov.query)}”.</td></tr>`}</tbody>`;
+  }
+
+  // De ce depășește o direcție disponibilul? Răspunsul îl calculăm din partizile ei.
+  function whyHTML(r) {
+    const lots = (r.lots || []).slice().sort((a, b) => b.vol - a.vol);
+    if (!lots.length) {
+      return `<p>Detaliile pe partizi sunt disponibile doar când se încarcă lista completă (/partizi/geo). Încearcă „Reîncarcă”.</p>`;
+    }
+    const out = [];
+    const pct = (a, b) => (a != null && b ? fmtPct((a / b) * 100) : '—');
+
+    // 1. pe picior / fasonat față de disponibilul pe tipuri
+    if (r.pePicior != null || r.fasonat != null) {
+      const over = (c, d) => d != null && c > d;
+      out.push(`<li><strong>Pe tipuri:</strong> pe picior ${fmtM3(r.cPicior)} din ${fmtM3(r.pePicior)} disponibil (${pct(r.cPicior, r.pePicior)})${over(r.cPicior, r.pePicior) ? ' ⚠' : ''}
+        · fasonat ${fmtM3(r.cFas)} din ${fmtM3(r.fasonat)} (${pct(r.cFas, r.fasonat)})${over(r.cFas, r.fasonat) ? ' ⚠' : ''}.</li>`);
+    }
+    // 2. partizi cu volum neobișnuit de mare (posibile greșeli în sursă)
+    const sorted = lots.map((l) => l.vol).sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)] || 0;
+    const outliers = lots.filter((l) => median > 0 && l.vol > 10 * median);
+    if (outliers.length) {
+      const ov2 = outliers.reduce((a, l) => a + l.vol, 0);
+      out.push(`<li><strong>${outliers.length} ${outliers.length === 1 ? 'partidă are' : 'partizi au'} un volum neobișnuit de mare</strong>
+        (peste 10× mediana direcției, de ${fmtM3(median)}), în total ${fmtM3(ov2)}. Fără ele, catalogul ar fi
+        <strong>${pct(r.vanzare - ov2, r.disponibil)}</strong> din disponibil. Verifică-le în fișă: pot fi greșeli de introducere în sursă.</li>`);
+    }
+    // 3. duplicate scoase deja
+    if (r.dupNr) out.push(`<li>${fmtNr(r.dupNr)} partizi repetate (${fmtM3(r.dupVol)}) au fost deja numărate o singură dată.</li>`);
+    // 4. cele mai mari partizi
+    const top = lots.slice(0, 5);
+    const topVol = top.reduce((a, l) => a + l.vol, 0);
+    out.push(`<li><strong>Cele mai mari ${top.length} partizi</strong> au împreună ${fmtM3(topVol)} (${pct(topVol, r.vanzare)} din volumul direcției):
+      <ul class="ov-why-lots">${top.map((l) => `<li>${esc(l.ocol || '—')} · cod ${esc(l.cod || l.id)} · <strong>${fmtM3(l.vol)}</strong>${l.tip ? ` · ${esc(l.tip)}` : ''}
+        ${teamFn('openLot') ? ` <button type="button" class="sv-link" data-lot="${esc(l.id)}">fișa</button>` : ''}</li>`).join('')}</ul></li>`);
+    if (!outliers.length) {
+      out.push(`<li>Nu se văd greșeli evidente în partizi. Diferența vine cel mai probabil din metodologie: volum brut vs. net,
+        sau partizi din anii trecuți scoase din nou la vânzare, care nu intră în disponibilul pe 2026.</li>`);
+    }
+    return `<div class="ov-why-box"><p class="ov-why-title">De ce ${esc(r.directie)} are ${fmtPct(r.procent)} din disponibil?</p><ul>${out.join('')}</ul></div>`;
   }
 
   let chartJsPromise = null;
@@ -1025,7 +1157,7 @@
       data: {
         labels: shown.map((r) => r.directie),
         datasets: [
-          { label: 'Scos la vânzare (în catalog)', data: shown.map((r) => r.vanzare), backgroundColor: cVanz,
+          { label: ov.split ? 'Scos la vânzare (catalog Romsilva)' : 'Scos la vânzare (în catalog)', data: shown.map((r) => r.vanzare), backgroundColor: cVanz,
             grouped: false, barPercentage: 0.42, categoryPercentage: 0.9, borderRadius: 4, borderSkipped: 'start' },
           { label: 'Disponibil la Romsilva', data: shown.map((r) => r.disponibil), backgroundColor: cDisp,
             grouped: false, barPercentage: 0.8, categoryPercentage: 0.9, borderRadius: 4, borderSkipped: 'start' },
@@ -1049,7 +1181,9 @@
                 const r = shown[items[0].dataIndex];
                 const out = [];
                 if (r.pePicior != null || r.fasonat != null) out.push(`Disponibil: ${fmtM3(r.pePicior)} pe picior · ${fmtM3(r.fasonat)} fasonat`);
-                if (r.procent != null) out.push(`Ajuns în catalog: ${fmtPct(r.procent)} din disponibil`);
+                if (r.faraPartizi) out.push('Nicio partidă în catalog');
+                if (r.procent != null) out.push(`Ajuns în catalog: ${fmtPct(r.procent)} din disponibil${r.procent > 100 ? ' (peste disponibil!)' : ''}`);
+                if (r.altVol) out.push(`Plus ASFOR: ${fmtM3(r.altVol)} în ${fmtNr(r.nrAlt)} partizi`);
                 if (r.nrPartizi != null) out.push(`Partizi: ${fmtNr(r.nrPartizi)}`);
                 if (r.pretM3 != null) out.push(`Preț mediu: ${fmtLeiM3(r.pretM3)}`);
                 return out;
@@ -1076,6 +1210,15 @@
       if (again) again.focus();
       return;
     }
+    const why = e.target.closest('[data-why]');
+    if (why) {
+      const k = why.dataset.why;
+      if (ov.open.has(k)) ov.open.delete(k); else ov.open.add(k);
+      renderOvTable();
+      return;
+    }
+    const lotBtn = e.target.closest('[data-lot]');
+    if (lotBtn) { const f = teamFn('openLot'); if (f) f(lotBtn.dataset.lot); return; }
     const btn = e.target.closest('[data-ov]');
     if (!btn) return;
     if (btn.dataset.ov === 'reload') loadOverview(true);
