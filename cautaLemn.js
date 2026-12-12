@@ -115,10 +115,11 @@ function populateSelect(id, payload, keys, defaultLabel) {
 
   values.forEach((entry) => {
     const value = typeof entry === 'object' && entry !== null
-      ? (entry.valoare ?? entry.nume ?? entry.name ?? entry.value)
+      ? (entry.cod ?? entry.valoare ?? entry.nume ?? entry.name ?? entry.value)
       : entry;
     if (value === undefined || value === null || value === '') return;
-    const option = new Option(String(value), String(value));
+    const label = typeof entry === 'object' && entry !== null ? (entry.eticheta ?? value) : value;
+    const option = new Option(String(label), String(value));
     select.add(option);
   });
 

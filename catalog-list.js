@@ -75,7 +75,8 @@ function makeCard(partida) {
   title.textContent = name || (id ? `Partida ${id}` : 'Partidă fără denumire');
   card.append(title);
 
-  const saleType = String(readField(partida, FIELD_ALIASES.tipVanzare) || '').toLowerCase();
+  const saleRaw = readField(partida, FIELD_ALIASES.tipVanzare);
+  const saleType = String((saleRaw && typeof saleRaw === 'object' ? saleRaw.cod : saleRaw) || '').toLowerCase();
   const badge = document.createElement('span');
   badge.className = `badge ${saleType.includes('picior') ? 'badge-picior' : 'badge-fasonat'}`;
   badge.textContent = saleType ? (saleType.includes('picior') ? 'Pe picior' : 'Fasonat') : 'Mod de vânzare nespecificat';
@@ -112,13 +113,45 @@ function makeCard(partida) {
     card.append(makeDetail('Preț', 'Nespecificat'));
   }
 
-  const latitude = asNumber(readField(partida, FIELD_ALIASES.lat));
-  const longitude = asNumber(readField(partida, FIELD_ALIASES.lon));
-  if (latitude === undefined || longitude === undefined) {
+  const point = Array.isArray(partida.punct) ? partida.punct : null;
+  const latitude = point ? point[1] : asNumber(readField(partida, FIELD_ALIASES.lat));
+  const longitude = point ? point[0] : asNumber(readField(partida, FIELD_ALIASES.lon));
+  const hasCoordinates = latitude !== undefined && longitude !== undefined && latitude !== null && longitude !== null;
+  if (!hasCoordinates) {
     const coordinates = document.createElement('p');
     coordinates.className = 'badge badge-alerta';
     coordinates.textContent = 'Fără coordonate';
     card.append(coordinates);
+  }
+
+  if (id && (typeof window.openLot === 'function' || typeof window.showOnMap === 'function')) {
+    const actions = document.createElement('div');
+    actions.className = 'catalog-card-actions';
+
+    if (typeof window.openLot === 'function') {
+      card.classList.add('is-clickable');
+      card.addEventListener('click', (event) => {
+        if (event.target.closest('button, a')) return;
+        window.openLot(id);
+      });
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'btn btn-primary';
+      open.textContent = 'Vezi fișa';
+      open.addEventListener('click', () => window.openLot(id));
+      actions.append(open);
+    }
+
+    if (hasCoordinates && typeof window.showOnMap === 'function') {
+      const onMap = document.createElement('button');
+      onMap.type = 'button';
+      onMap.className = 'btn btn-secondary';
+      onMap.textContent = 'Vezi pe hartă';
+      onMap.addEventListener('click', () => window.showOnMap(id));
+      actions.append(onMap);
+    }
+
+    card.append(actions);
   }
 
   return card;
@@ -199,11 +232,11 @@ export function renderFacets(container, payload) {
     const list = document.createElement('ul');
     values.slice(0, 8).forEach((entry) => {
       const value = typeof entry === 'object' && entry !== null
-        ? (entry.valoare ?? entry.nume ?? entry.name ?? entry.value)
+        ? (entry.eticheta ?? entry.cod ?? entry.valoare ?? entry.nume ?? entry.name ?? entry.value)
         : entry;
       if (value === undefined || value === null || value === '') return;
       const count = typeof entry === 'object' && entry !== null
-        ? (entry.numar ?? entry.count ?? entry.total)
+        ? (entry.n ?? entry.numar ?? entry.count ?? entry.total)
         : undefined;
       const row = document.createElement('li');
       row.textContent = count === undefined ? String(value) : `${value} (${count})`;

@@ -1,24 +1,12 @@
-// =========================================================
-// MAP-AND-MODAL.JS — Harta partizilor (Omul 3)
-// Are nevoie de: MapLibre GL JS (CSS + JS din CDN), style.css, modal.css.
-// Expune global: updateMap(filtre), showOnMap(id), openLot(id), closeLot(),
-// getReferencePoint().
-// Folosește dacă există: applyFilters (Omul 2), addToCompare /
-// removeFromCompare / evenimentul "compare:changed" (Omul 4),
-// toggleFavorite / isFavorite (Omul 4), apiGet (Omul 1, api.js).
-// =========================================================
 (function () {
   'use strict';
 
-  // ---------- Configurare ----------
   const API_BASE = 'https://zebrahack.iqnox.tech/api/v1';
   const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
   const ROMANIA = [[20.2, 43.6], [29.75, 48.3]];
   const STORAGE = { atelier: 'harta.atelier', ref: 'harta.referinta' };
 
-  // Filtre pe care le putem aplica local, pe "properties" din /partizi/geo.
-  // Orice altă cheie (necunoscută) duce la o cerere nouă /partizi/geo?filtre.
-  const IGNORED_KEYS = new Set(['sort', 'limita', 'cursor', 'pagina']);
+  const IGNORED_KEYS = new Set(['sort', 'sortare', 'limita', 'cursor', 'pagina']);
   const LOCAL_FILTERS = {
     judet:       (p, v) => sameText(p.judet, v),
     directie:    (p, v) => sameText(p.directie, v),
@@ -47,28 +35,26 @@
     }
   };
 
-  // ---------- Stare ----------
   const state = {
     map: null,
     mapReady: false,
-    all: [],              // toate punctele încărcate o dată
+    all: [],
     byId: new Map(),
-    shown: [],            // punctele afișate după filtre
+    shown: [],
     filters: {},
-    requestSeq: 0,        // ca un răspuns vechi să nu suprascrie unul nou
+    requestSeq: 0,
     selectedId: null,
     compareIds: [],
     heatOn: false,
-    userPos: null,        // [lon, lat]
+    userPos: null,
     atelier: readJSON(STORAGE.atelier),
-    ref: localStorage.getItem(STORAGE.ref) || null, // 'gps' | 'atelier'
+    ref: localStorage.getItem(STORAGE.ref) || null,
     markers: { user: null, atelier: null },
     firstFilterDone: false
   };
 
   let root, els = {};
 
-  // ---------- Utilitare ----------
   function sameText(a, b) {
     return String(a ?? '').toLocaleLowerCase('ro') === String(b ?? '').toLocaleLowerCase('ro');
   }
@@ -93,15 +79,11 @@
     return true;
   }
 
-  // Culorile vin din CSS (style.css + modal.css). MapLibre nu înțelege oklch,
-  // așa că le trecem printr-un canvas ca să obținem rgba.
   const colorCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   function toRgba(cssColor) {
     colorCtx.clearRect(0, 0, 1, 1);
     colorCtx.fillStyle = '#010203';
     colorCtx.fillStyle = cssColor;
-    // Browser vechi care nu înțelege color-mix/oklch în canvas: lăsăm CSS-ul
-    // să calculeze culoarea pe un element ascuns.
     if (colorCtx.fillStyle === '#010203' && cssColor.replace(/\s/g, '') !== '#010203') {
       const probe = document.createElement('span');
       probe.style.color = cssColor;
@@ -126,15 +108,12 @@
     };
   }
 
-  // Funcțiile colegilor pot fi declarate cu `const` (ex. `const apiGet = ...`
-  // în api.js); acelea nu apar pe `window`, dar se văd din scope-ul global.
   function teamFn(name) {
     if (typeof window[name] === 'function') return window[name];
     try { return new Function(`return typeof ${name} === 'function' ? ${name} : null;`)(); }
     catch { return null; }
   }
 
-  // ---------- API ----------
   async function apiGetJSON(path, params = {}) {
     const apiGet = teamFn('apiGet');
     if (apiGet) return apiGet(path, params);
@@ -149,7 +128,6 @@
     return res.json();
   }
 
-  // ---------- Interfață (HTML) ----------
   function buildUI() {
     root.innerHTML = `
       <div class="map-canvas" id="map-canvas" role="region" aria-label="Harta partizilor"></div>
@@ -159,10 +137,16 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg>
           <span>Lângă mine</span>
         </button>
-        <button type="button" class="map-btn" data-act="atelier" aria-pressed="false">
+        <button type="button" class="map-btn" data-act="atelier" aria-pressed="false" aria-expanded="false" aria-controls="map-atelier-menu">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>
           <span>Atelierul meu</span>
         </button>
+        <div class="map-menu" id="map-atelier-menu" hidden></div>
+      </div>
+
+      <div class="map-banner" hidden>
+        <span>Atinge pe hartă locul atelierului.</span>
+        <button type="button" class="btn btn-secondary" data-act="cancel-place">Anulează</button>
       </div>
 
       <div class="map-legend" data-open="false">
@@ -198,7 +182,6 @@
           </label>
           <span class="map-heat-bar" aria-hidden="true"></span>
           <button type="button" class="map-legend-link" data-act="missing" hidden></button>
-          <p class="map-legend-hint">Ține apăsat pe hartă ca să-ți marchezi atelierul.</p>
         </div>
       </div>
 
@@ -228,7 +211,6 @@
       overlayBtn: root.querySelector('.map-overlay-btn')
     };
 
-    // Legenda e deschisă pe calculator, strânsă pe telefon.
     setLegendOpen(window.matchMedia('(min-width: 768px)').matches);
     els.legendToggle.addEventListener('click', () => setLegendOpen(els.legend.dataset.open !== 'true'));
 
@@ -243,14 +225,17 @@
     });
     els.heat.addEventListener('change', () => setHeat(els.heat.checked));
     els.missing.addEventListener('click', () => {
-      // Pe telefon trecem pe Listă; pe calculator lista e sub hartă.
       const listBtn = document.querySelector('[data-catalog-mode="list"]');
       if (listBtn && listBtn.offsetParent !== null) listBtn.click();
       const list = document.getElementById('partizi-list');
       if (list) list.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
     els.gpsBtn.addEventListener('click', locateUser);
-    els.atelierBtn.addEventListener('click', goToAtelier);
+    els.atelierBtn.addEventListener('click', toggleAtelierMenu);
+    els.menu = root.querySelector('.map-menu');
+    els.banner = root.querySelector('.map-banner');
+    els.menu.addEventListener('click', onAtelierMenu);
+    root.querySelector('[data-act="cancel-place"]').addEventListener('click', stopPlacing);
     els.card.addEventListener('click', onCardClick);
   }
 
@@ -279,7 +264,6 @@
   }
   function hideOverlay() { els.overlay.hidden = true; }
 
-  // ---------- Hartă ----------
   function initMap() {
     if (state.map || typeof maplibregl === 'undefined') {
       if (typeof maplibregl === 'undefined') showOverlay('Harta nu s-a putut încărca. Verifică conexiunea.', 'Încearcă din nou', () => location.reload());
@@ -352,11 +336,10 @@
     return loadingPromise;
   }
 
-  // Recolorăm harta de fundal: bej, păduri verde pal, drumuri discrete.
   function restyleBasemap(map, c) {
     const layers = map.getStyle().layers || [];
-    const set = (id, prop, val) => { try { map.setPaintProperty(id, prop, val); } catch { /* proprietate lipsă */ } };
-    const hide = id => { try { map.setLayoutProperty(id, 'visibility', 'none'); } catch { /* ignorăm */ } };
+    const set = (id, prop, val) => { try { map.setPaintProperty(id, prop, val); } catch {} };
+    const hide = id => { try { map.setLayoutProperty(id, 'visibility', 'none'); } catch {} };
     layers.forEach(l => {
       const id = l.id.toLowerCase();
       const src = String(l['source-layer'] || '').toLowerCase();
@@ -387,8 +370,6 @@
     });
   }
 
-  // Pătrat arămiu pentru fasonat (ca în lexiconul de pe pagina Acasă), cu
-  // contur alb și umbră mică. Pe picior rămâne bulină (strat "circle").
   function addPointImages(map, c) {
     const ratio = 2, size = 22, sq = 13;
     const canvas = document.createElement('canvas');
@@ -426,7 +407,6 @@
     map.addSource('partizi-alese', { type: 'geojson', data: EMPTY });
     map.addSource('partida-activa', { type: 'geojson', data: EMPTY });
 
-    // "Unde e mult lemn": heatmap ponderat după volum, ascuns implicit.
     map.addLayer({
       id: 'heat', type: 'heatmap', source: 'partizi-heat',
       layout: { visibility: 'none' },
@@ -479,7 +459,6 @@
       }
     });
 
-    // Partida cu cardul deschis: inel.
     map.addLayer({
       id: 'activa', type: 'circle', source: 'partida-activa',
       paint: {
@@ -488,7 +467,6 @@
       }
     });
 
-    // Partizi alese la comparație: contur gros + cifra 1, 2, 3.
     map.addLayer({
       id: 'alese', type: 'circle', source: 'partizi-alese',
       paint: {
@@ -510,8 +488,8 @@
   const POINT_LAYERS = ['alese', 'pts-fasonat', 'pts-picior'];
 
   function bindMapEvents(map) {
-    // Țintă de atingere mai mare decât punctul (±12px).
     map.on('click', async e => {
+      if (state.placing) return saveAtelier([e.lngLat.lng, e.lngLat.lat]);
       const box = [[e.point.x - 12, e.point.y - 12], [e.point.x + 12, e.point.y + 12]];
       const pts = map.queryRenderedFeatures(box, { layers: POINT_LAYERS });
       if (pts.length) return openCard(String(pts[0].properties.id));
@@ -524,31 +502,11 @@
       closeCard();
     });
 
-    // Cursor pe calculator.
     ['clusters', ...POINT_LAYERS].forEach(id => {
-      map.on('mouseenter', id, () => { map.getCanvas().style.cursor = 'pointer'; });
-      map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
+      map.on('mouseenter', id, () => { map.getCanvas().style.cursor = state.placing ? 'crosshair' : 'pointer'; });
+      map.on('mouseleave', id, () => { map.getCanvas().style.cursor = state.placing ? 'crosshair' : ''; });
     });
 
-    // Atelierul: apăsare lungă pe telefon, clic dreapta pe calculator.
-    let pressTimer = null, pressStart = null;
-    const cancelPress = () => { clearTimeout(pressTimer); pressTimer = null; };
-    map.on('touchstart', e => {
-      if (e.originalEvent.touches.length !== 1) return cancelPress();
-      pressStart = e.point;
-      const lngLat = e.lngLat;
-      pressTimer = setTimeout(() => { pressTimer = null; askAtelier(lngLat); }, 650);
-    });
-    map.on('touchmove', e => {
-      if (pressStart && Math.hypot(e.point.x - pressStart.x, e.point.y - pressStart.y) > 10) cancelPress();
-    });
-    map.on('touchend', cancelPress);
-    map.on('touchcancel', cancelPress);
-    map.on('movestart', cancelPress);
-    map.on('contextmenu', e => {
-      if (e.originalEvent.pointerType === 'touch' || e.originalEvent.sourceCapabilities?.firesTouchEvents) return;
-      askAtelier(e.lngLat);
-    });
   }
 
   async function clusterZoom(clusterId) {
@@ -558,14 +516,13 @@
       const z = src.getClusterExpansionZoom(clusterId);
       if (z && typeof z.then === 'function') return await z;
       if (typeof z === 'number') return z;
-    } catch { /* versiune veche, cu callback */ }
+    } catch {}
     return new Promise(resolve => {
       try { src.getClusterExpansionZoom(clusterId, (err, zz) => resolve(err ? fallback : zz)); }
       catch { resolve(fallback); }
     });
   }
 
-  // ---------- Filtrare ----------
   function canFilterLocally(filters) {
     return Object.entries(filters).every(([k, v]) => !hasValue(v) || IGNORED_KEYS.has(k) || LOCAL_FILTERS[k]);
   }
@@ -590,7 +547,7 @@
       try {
         const params = Object.fromEntries(Object.entries(filters).filter(([k, v]) => hasValue(v) && !IGNORED_KEYS.has(k)));
         const geo = await apiGetJSON('/partizi/geo', params);
-        if (seq !== state.requestSeq) return; // a venit între timp o filtrare mai nouă
+        if (seq !== state.requestSeq) return;
         features = (geo.features || []).filter(f => f.geometry && f.geometry.coordinates);
         features.forEach(f => { f.properties.id = f.properties.id ?? f.id; });
         hideOverlay();
@@ -618,7 +575,6 @@
     if (!initial && features.length < state.all.length) fitToResults(features);
   }
 
-  // Încadrează harta pe rezultate, dar nu sare dacă sunt deja toate pe ecran.
   function fitToResults(features) {
     let w = 180, s = 90, e = -180, n = -90;
     features.forEach(f => {
@@ -626,8 +582,6 @@
       if (lon < w) w = lon; if (lon > e) e = lon;
       if (lat < s) s = lat; if (lat > n) n = lat;
     });
-    // Nu sărim dacă rezultatele sunt deja pe ecran și ocupă o parte bună din
-    // el; dacă sunt pe ecran dar mici (ex. un județ văzut pe toată țara), mărim.
     const view = state.map.getBounds();
     const inView = view.contains([w, s]) && view.contains([e, n]);
     if (inView) {
@@ -652,8 +606,6 @@
     sel.value = j && [...sel.options].some(o => o.value === j) ? j : '';
   }
 
-  // Câte partizi din rezultate nu au coordonate: totalul din /partizi minus
-  // punctele de pe hartă. Cererea e mică (limita=1).
   let missingTimer;
   function updateMissingCount(filters, shownCount, seq) {
     clearTimeout(missingTimer);
@@ -677,12 +629,10 @@
     else window.updateMap(filters);
   }
 
-  // Bifele Fasonat / Pe picior din legendă. Trec prin applyFilters (Omul 2),
-  // ca lista și formularul de filtre să se schimbe și ele.
   function onTipChange(e) {
     const boxes = [...root.querySelectorAll('.map-legend-row input')];
     const on = boxes.filter(b => b.checked).map(b => b.dataset.tip);
-    if (!on.length) { // nu lăsăm harta goală: rămâne bifat celălalt tip
+    if (!on.length) {
       const other = boxes.find(b => b !== e.target);
       other.checked = true;
       on.push(other.dataset.tip);
@@ -693,7 +643,6 @@
     callApplyFilters(next);
   }
 
-  // Lista de județe vine din punctele deja încărcate (aceleași nume ca în API).
   function fillCounties() {
     const counts = new Map();
     state.all.forEach(f => {
@@ -706,7 +655,6 @@
       opts.map(([j, n]) => `<option value="${esc(j)}">${esc(j)} (${fmt(n)})</option>`).join('');
   }
 
-  // ---------- Heatmap ----------
   function setHeat(on) {
     state.heatOn = on;
     if (!state.mapReady) return;
@@ -714,7 +662,6 @@
     state.map.setLayoutProperty('heat', 'visibility', on ? 'visible' : 'none');
   }
 
-  // ---------- Cardul mic ----------
   function openCard(id) {
     const f = state.byId.get(id) || state.shown.find(x => String(x.properties.id) === id);
     if (!f) return;
@@ -781,7 +728,6 @@
     return `${txt} ${ref.type === 'atelier' ? 'de atelier' : 'de tine'}`;
   }
 
-  // ---------- Comparație (lista e a lui Omul 4) ----------
   function setCompareIds(ids) {
     state.compareIds = (ids || []).map(String).slice(0, 3);
     if (!state.mapReady) return;
@@ -795,7 +741,6 @@
     if (state.selectedId) openCard(state.selectedId);
   }
 
-  // ---------- Lângă mine / Atelierul meu ----------
   function getReferencePoint() {
     if (state.ref === 'atelier' && state.atelier) return { type: 'atelier', coords: state.atelier };
     if (state.ref === 'gps' && state.userPos) return { type: 'gps', coords: state.userPos };
@@ -811,7 +756,6 @@
     window.dispatchEvent(new CustomEvent('harta:referinta', { detail: getReferencePoint() }));
   }
 
-  // Locația se cere doar aici, la apăsare, niciodată la pornire.
   function locateUser() {
     if (!('geolocation' in navigator)) return toast('Browserul tău nu poate afla locația.');
     els.gpsBtn.classList.add('is-busy');
@@ -831,36 +775,94 @@
     }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
   }
 
-  function goToAtelier() {
-    if (!state.atelier) {
-      toast('Ține apăsat pe hartă (sau clic dreapta pe calculator) acolo unde e atelierul tău.', 6000);
-      return;
-    }
-    setRef('atelier');
-    state.map.flyTo({ center: state.atelier, zoom: 10 });
+  function toggleAtelierMenu() {
+    const open = els.menu.hidden;
+    if (open) renderAtelierMenu();
+    els.menu.hidden = !open;
+    els.atelierBtn.setAttribute('aria-expanded', String(open));
   }
 
-  function askAtelier(lngLat) {
-    closeCard();
-    state.selectedId = null;
-    els.card.innerHTML = `
-      <p class="map-card-title">Pui atelierul aici?</p>
-      <p class="muted">Distanțele până la partizi se vor calcula de la acest punct. Îl poți muta oricând.</p>
-      <div class="map-card-actions">
-        <button type="button" class="btn btn-secondary" data-atelier="no">Anulează</button>
-        <button type="button" class="btn btn-primary" data-atelier="yes">Da, e atelierul meu</button>
-      </div>
+  function closeAtelierMenu() {
+    els.menu.hidden = true;
+    els.atelierBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  function renderAtelierMenu() {
+    const has = !!state.atelier;
+    els.menu.innerHTML = has ? `
+      <button type="button" data-atelier="go">Arată atelierul pe hartă</button>
+      <button type="button" data-atelier="pick">Mută-l: alege alt loc pe hartă</button>
+      <button type="button" data-atelier="gps">Mută-l unde sunt acum</button>
+      <button type="button" data-atelier="delete" class="map-menu-danger">Șterge atelierul</button>
+    ` : `
+      <p class="map-menu-text">Pune atelierul pe hartă ca să vezi cât de departe sunt partizile de el.</p>
+      <button type="button" data-atelier="pick">Alege locul pe hartă</button>
+      <button type="button" data-atelier="gps">Folosește locația mea actuală</button>
     `;
-    els.card.hidden = false;
-    els.card.querySelector('[data-atelier="no"]').onclick = closeCard;
-    els.card.querySelector('[data-atelier="yes"]').onclick = () => {
-      state.atelier = [lngLat.lng, lngLat.lat];
-      localStorage.setItem(STORAGE.atelier, JSON.stringify(state.atelier));
-      drawAtelier();
+  }
+
+  function onAtelierMenu(e) {
+    const btn = e.target.closest('[data-atelier]');
+    if (!btn) return;
+    const act = btn.dataset.atelier;
+    closeAtelierMenu();
+    if (act === 'go') {
       setRef('atelier');
-      closeCard();
-      toast('Atelierul e salvat pe acest telefon.');
-    };
+      state.map.flyTo({ center: state.atelier, zoom: 10 });
+    }
+    if (act === 'pick') startPlacing();
+    if (act === 'gps') atelierFromGps();
+    if (act === 'delete') deleteAtelier();
+  }
+
+  function startPlacing() {
+    closeCard();
+    state.placing = true;
+    els.banner.hidden = false;
+    state.map.getCanvas().style.cursor = 'crosshair';
+    root.classList.add('is-placing');
+  }
+
+  function stopPlacing() {
+    state.placing = false;
+    els.banner.hidden = true;
+    state.map.getCanvas().style.cursor = '';
+    root.classList.remove('is-placing');
+  }
+
+  function saveAtelier(coords) {
+    stopPlacing();
+    state.atelier = coords;
+    localStorage.setItem(STORAGE.atelier, JSON.stringify(coords));
+    drawAtelier();
+    setRef('atelier');
+    toast('Atelierul e salvat. Distanțele se calculează de acolo.');
+  }
+
+  function atelierFromGps() {
+    if (!('geolocation' in navigator)) return toast('Browserul tău nu poate afla locația.');
+    navigator.geolocation.getCurrentPosition(pos => {
+      const coords = [pos.coords.longitude, pos.coords.latitude];
+      saveAtelier(coords);
+      state.map.flyTo({ center: coords, zoom: 10 });
+    }, err => {
+      toast(err.code === err.PERMISSION_DENIED
+        ? 'Nu am acces la locație. Alege atelierul pe hartă sau permite locația din browser.'
+        : 'Nu am putut afla locația acum. Încearcă din nou.', 7000);
+    }, { timeout: 10000, maximumAge: 60000 });
+  }
+
+  function deleteAtelier() {
+    state.atelier = null;
+    localStorage.removeItem(STORAGE.atelier);
+    if (state.markers.atelier) { state.markers.atelier.remove(); state.markers.atelier = null; }
+    if (state.ref === 'atelier') {
+      state.ref = null;
+      localStorage.removeItem(STORAGE.ref);
+      els.atelierBtn.setAttribute('aria-pressed', 'false');
+      if (state.selectedId) openCard(state.selectedId);
+    }
+    toast('Atelierul a fost șters.');
   }
 
   function drawUser() {
@@ -884,16 +886,8 @@
     } else state.markers.atelier.setLngLat(state.atelier);
   }
 
-  // =========================================================
-  // FIȘA PARTIDEI: openLot(id) deschide #lot-sheet
-  // Bottom sheet pe telefon, fereastră pe mijloc pe calculator.
-  // Ordinea răspunde la „merită?”: unde e, cât și cu cât, ce specii,
-  // ce restricții are, documente, acțiuni.
-  // =========================================================
   const lot = { el: null, id: null, lastFocus: null, seq: 0 };
 
-  // Media zonei: prețul pe m³ ponderat cu volumul, pe același ocol,
-  // calculată din punctele deja încărcate (fără cerere în plus).
   function zoneAverage(ocol, excludeId) {
     let vol = 0, sum = 0, n = 0;
     state.all.forEach(f => {
@@ -942,7 +936,7 @@
     el.querySelector('.sheet-close').focus({ preventScroll: true });
     try {
       const d = await apiGetJSON(`/partizi/${encodeURIComponent(id)}`);
-      if (seq !== lot.seq) return; // între timp s-a deschis altă partidă
+      if (seq !== lot.seq) return;
       body.innerHTML = lotHTML(d);
     } catch (err) {
       if (seq !== lot.seq) return;
@@ -986,7 +980,6 @@
     const dist = coords ? distanceText(coords) : '';
     const vol = d.volum_mc, pret = d.pret_lei_mc;
 
-    // Preț față de media ocolului
     let compareHTML = '';
     const zone = pret != null ? zoneAverage(d.ocol, id) : null;
     if (zone) {
@@ -1002,7 +995,6 @@
     }
     const total = vol != null && pret != null ? vol * pret : null;
 
-    // Specii
     const specii = Array.isArray(d.specii) ? d.specii : [];
     const speciiHTML = specii.length
       ? specii
@@ -1010,7 +1002,6 @@
           .map(s => `<span class="chip">${esc(s.specie)}${s.volum_marcat_mc ? ` <span class="chip-sub">${fmt(s.volum_marcat_mc, 0)} m³</span>` : ''}</span>`).join('')
       : `<span class="chip chip-unknown">specie necunoscută</span>`;
 
-    // Zonă protejată
     const straturi = d.zone_protejate?.straturi || [];
     const inter = Array.isArray(d.intersectii) ? d.intersectii : [];
     let zoneHTML = '';
@@ -1111,7 +1102,6 @@
     }
   }
 
-  // Tragere în jos ca să închizi (pe telefon), doar când conținutul e sus de tot.
   function enableDragToClose(panel) {
     let startY = null, dy = 0;
     panel.addEventListener('touchstart', e => {
@@ -1134,7 +1124,6 @@
     });
   }
 
-  // ---------- Funcții globale (contractele cu echipa) ----------
   window.updateMap = function updateMap(filtersObject) {
     state.filters = { ...(filtersObject || {}) };
     applyFiltersToMap(state.filters);
@@ -1162,7 +1151,6 @@
   window.openLot = openLot;
   window.closeLot = closeLot;
 
-  // ---------- Pornire ----------
   function ensureMap() {
     if (!state.map) initMap();
     else state.map.resize();
@@ -1178,15 +1166,12 @@
       els.atelierBtn.setAttribute('aria-pressed', String(state.ref === 'atelier' && !!state.atelier));
     }
 
-    // Harta se creează doar când tabul Hartă e vizibil (altfel MapLibre nu
-    // știe ce dimensiune are containerul).
     const view = document.getElementById('view-catalog');
     if (view && !view.hidden) ensureMap();
     document.addEventListener('viewchange', e => {
       if (e.detail && e.detail.viewId === 'view-catalog') requestAnimationFrame(ensureMap);
     });
 
-    // Comutatorul Hartă / Listă de pe telefon (intro.js).
     document.addEventListener('catalogmodechange', e => {
       if (e.detail && e.detail.mode === 'map') requestAnimationFrame(ensureMap);
     });
@@ -1198,7 +1183,13 @@
     if (teamFn('getCompareList')) state.compareIds = (teamFn('getCompareList')() || []).map(String);
 
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && !els.card.hidden) closeCard();
+      if (e.key !== 'Escape') return;
+      if (state.placing) return stopPlacing();
+      if (!els.menu.hidden) return closeAtelierMenu();
+      if (!els.card.hidden) closeCard();
+    });
+    document.addEventListener('click', e => {
+      if (!els.menu.hidden && !e.target.closest('.map-menu, [data-act="atelier"]')) closeAtelierMenu();
     });
 
   }

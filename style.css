@@ -156,7 +156,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn-primary   { background: var(--primary); color: var(--on-primary); }
 .btn-primary:hover { background: color-mix(in oklch, var(--primary) 85%, white); }
 .btn-secondary { background: transparent; color: var(--text); border-color: rgb(0 0 0 / 0.2); }
-.btn-secondary:hover { background: rgb(0 0 0 / 0.05); }
+.btn-secondary:hover { background: rgb(0 0 0 / 0.05); }F
 .btn:disabled  { opacity: 0.5; cursor: not-allowed; }
 
 .badge {
@@ -171,9 +171,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .badge-fasonat::before, .badge-picior::before { content: ""; width: 8px; height: 8px; }
 .badge-picior::before  { border-radius: 50%; background: var(--c-picior); }
 .badge-fasonat::before { border-radius: 2px; background: var(--c-fasonat); }
-.badge-fasonat { background: color-mix(in oklch, var(--c-fasonat) 22%, var(--surface)); color: color-mix(in oklch, var(--c-fasonat) 45%, black); }
-.badge-picior  { background: color-mix(in oklch, var(--c-picior) 22%, var(--surface));  color: color-mix(in oklch, var(--c-picior) 40%, black); }
-.badge-alerta  { background: color-mix(in oklch, var(--c-alerta) 14%, var(--surface));  color: color-mix(in oklch, var(--c-alerta) 70%, black); }
+.badge-fasonat { background: color-mix(in oklch, var(--c-fasonat) 22%, var(--surface)); color: color-mix(in oklch, var(--c-fasonat) 45%, white); }
+.badge-picior  { background: color-mix(in oklch, var(--c-picior) 22%, var(--surface));  color: color-mix(in oklch, var(--c-picior) 40%, white); }
+.badge-alerta  { background: color-mix(in oklch, var(--c-alerta) 14%, var(--surface));  color: color-mix(in oklch, var(--c-alerta) 70%, white); }
 
 .chip {
   display: inline-flex; align-items: center; gap: var(--space-1);

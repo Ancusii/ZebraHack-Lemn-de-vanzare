@@ -75,7 +75,7 @@
             </fieldset>
 
             <fieldset>
-              <legend>Buget (lei)</legend>
+              <legend>Preț de pornire (lei/m³)</legend>
               <div class="range-fields">
                 <div>
                   <label for="filter-pret-min">De la</label>
@@ -89,12 +89,12 @@
             </fieldset>
 
             <label for="filter-sortare">Sortează după</label>
-            <select id="filter-sortare" name="sortare">
+            <select id="filter-sortare" name="sort">
               <option value="">Recomandate</option>
-              <option value="pret_asc">Preț/m³: crescător</option>
-              <option value="pret_desc">Preț/m³: descrescător</option>
-              <option value="volum_asc">Volum: crescător</option>
-              <option value="volum_desc">Volum: descrescător</option>
+              <option value="pret">Preț/m³: crescător</option>
+              <option value="-pret">Preț/m³: descrescător</option>
+              <option value="volum">Volum: crescător</option>
+              <option value="-volum">Volum: descrescător</option>
             </select>
 
             <button class="btn btn-primary filters-submit" type="submit">Aplică filtrele</button>
