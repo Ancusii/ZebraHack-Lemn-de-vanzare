@@ -95,7 +95,7 @@ function showStats() {
   const rate = total === 0 ? 0 : Math.round((done / total) * 100);
   console.log(`Total: ${total} | Finalizate: ${done} | Deschise: ${total - done} | Rata: ${rate}%`);
 }
- 
+  
 const [, , cmd, arg1, arg2] = process.argv;
 switch (cmd) {
   case "add": addTask(arg1, arg2); break;
