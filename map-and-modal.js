@@ -377,13 +377,26 @@
     const ctx = canvas.getContext('2d');
     ctx.scale(ratio, ratio);
     const o = (size - sq) / 2;
-    ctx.shadowColor = c.shadow; ctx.shadowBlur = 3; ctx.shadowOffsetY = 1;
-    ctx.fillStyle = 'white';
-    roundRect(ctx, o - 1.5, o - 1.5, sq + 3, sq + 3, 3.5); ctx.fill();
-    ctx.shadowColor = 'transparent';
+    // Stil A2: pătrat cupru (stivă de lemn fasonat) cu contur verde închis, fără contur alb
+    ctx.fillStyle = c.primary;
+    ctx.fillRect(o - 1.5, o - 1.5, sq + 3, sq + 3);
     ctx.fillStyle = c.fasonat;
-    roundRect(ctx, o, o, sq, sq, 2); ctx.fill();
+    ctx.fillRect(o, o, sq, sq);
     map.addImage('sq-fasonat', ctx.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: ratio });
+
+    // Triunghi verde (copac, lemn pe picior), cu contur verde închis
+    ctx.clearRect(0, 0, size, size);
+    const tri = (pad) => {
+      ctx.beginPath();
+      ctx.moveTo(size / 2, 3 + pad);
+      ctx.lineTo(size - 3.5 - pad, size - 4.5 - pad * 0.5);
+      ctx.lineTo(3.5 + pad, size - 4.5 - pad * 0.5);
+      ctx.closePath();
+    };
+    ctx.lineJoin = 'round';
+    tri(0); ctx.fillStyle = c.picior; ctx.fill();
+    ctx.lineWidth = 1.6; ctx.strokeStyle = c.primary; ctx.stroke();
+    map.addImage('tri-picior', ctx.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: ratio });
   }
   function roundRect(ctx, x, y, w, h, r) {
     ctx.beginPath();
@@ -440,13 +453,12 @@
     });
 
     map.addLayer({
-      id: 'pts-picior', type: 'circle', source: 'partizi',
+      id: 'pts-picior', type: 'symbol', source: 'partizi',
       filter: ['all', ['!', ['has', 'point_count']], ['==', ['get', 'tip_vanzare'], 'pe_picior']],
-      paint: {
-        'circle-color': c.picior,
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 4.5, 10, 6, 14, 8.5],
-        'circle-stroke-color': '#ffffff',
-        'circle-stroke-width': 1.5
+      layout: {
+        'icon-image': 'tri-picior',
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 6, 0.8, 10, 1, 14, 1.35],
+        'icon-allow-overlap': true, 'icon-ignore-placement': true
       }
     });
     map.addLayer({
